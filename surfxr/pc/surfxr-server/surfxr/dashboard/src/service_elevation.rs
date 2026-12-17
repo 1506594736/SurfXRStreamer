@@ -28,6 +28,7 @@ fn arguments(action: u8) -> Option<(&'static str, Vec<&'static str>)> {
 pub fn action(action: &str) -> Result<(), String> {
     let code = match action { "install" => 1, "uninstall" => 2, "start" => 3,
         "stop" => 4, "auto" => 5, "demand" => 6, "disabled" => 7,
+        "desktop-lan" => 8, "vr-lan" => 9,
         _ => return Err("Unknown service action".into()) };
     let mut worker = WORKER.lock().unwrap();
     dispatch(&mut worker, code, Worker::start)
@@ -131,6 +132,13 @@ pub fn run() -> Result<(), String> {
     });
     let mut code = [0];
     while pipe.read_exact(&mut code).is_ok() {
+        // Fixed operations only. Never accept an executable path or script over the pipe.
+        if matches!(code[0], 8 | 9) {
+            let status = crate::setup_firewall::apply(code[0] == 9)
+                .map(|_| 0i32).unwrap_or_else(|e| e.code().0);
+            pipe.write_all(&status.to_le_bytes()).map_err(|e| e.to_string())?;
+            continue;
+        }
         let Some((program, args)) = arguments(code[0]) else { return Err("Invalid service opcode".into()); };
         let executable = if program == "daemon" {
             std::env::current_exe().map_err(|e| e.to_string())?.with_file_name("surfxr-daemon.exe")
@@ -166,7 +174,7 @@ mod tests {
             let mut owner = 0;
             assert_ne!(unsafe { GetNamedPipeServerProcessId(handle, &mut owner) }, 0);
             assert_eq!(owner, std::process::id());
-            for (expected, status) in [(1, 5i32), (3, 0)] {
+            for (expected, status) in [(1, 5i32), (8, 0), (3, 0), (9, 0)] {
                 let mut code = [0]; pipe.read_exact(&mut code).unwrap();
                 assert_eq!(code[0], expected);
                 pipe.write_all(&status.to_le_bytes()).unwrap();
@@ -178,7 +186,9 @@ mod tests {
         let mut worker = None;
         assert!(dispatch(&mut worker, 1, || Worker::connect(pipe, process)).is_err());
         assert!(worker.is_some()); // A failed install does not require another UAC.
-        dispatch(&mut worker, 3, || panic!("must reuse authorization")).unwrap();
+        for code in [8, 3, 9] {
+            dispatch(&mut worker, code, || panic!("must reuse authorization")).unwrap();
+        }
         peer.join().unwrap();
         assert!(dispatch(&mut worker, 4, || panic!("must not silently reauthorize")).is_err());
         assert!(worker.is_none());

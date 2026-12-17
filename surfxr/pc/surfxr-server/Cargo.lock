@@ -4938,6 +4938,7 @@ dependencies = [
  "tungstenite",
  "ureq",
  "wgpu 25.0.2",
+ "windows 0.62.2",
  "windows-sys 0.61.2",
  "winit",
  "winres",

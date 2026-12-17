@@ -146,3 +146,5 @@ Installation suggests up to eight private or link-local IPv4 addresses for 60 se
 ## 剪贴板同步
 
 两端默认关闭。仅允许受信任且已通过统一桌面认证的会话，需开启键鼠权限。切换模式或撤销权限后停止交换。每条文本不超过 16 KiB，PC 仅暂存最新请求，防止大段文本挤占控制通道。图形会话不支持后台剪贴板时，仅停用同步。测速保留为自适应 VR 启动参考，桌面每屏码率和 VR 固定值均按用户设置启动。
+
+- Guided Windows setup runs only on an explicit click. The existing service worker accepts two additional fixed operations for local-subnet firewall rules and derives executable paths itself. It refuses to replace disabled or blocking rules. No ports, paths, or command strings come from the caller. Service changes share the existing busy flag with manual controls. Setup leaves installed services in place and never stops them. Only the background setup task waits for the Running state (up to 10 seconds after a start request). A failure stops that attempt and exposes the failed step for an explicit retry. SteamVR is optional and handled after desktop setup. No gate or delay is added to streaming.

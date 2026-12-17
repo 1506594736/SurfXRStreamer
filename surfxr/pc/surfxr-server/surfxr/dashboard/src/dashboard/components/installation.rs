@@ -14,6 +14,8 @@ pub enum InstallationTabRequest {
 }
 
 pub struct InstallationTab {
+    #[cfg(windows)]
+    setup: crate::pc_setup::Setup,
     frame: crate::frame_installer::FrameInstaller,
     drivers: Vec<PathBuf>,
     last_update_instant: Instant,
@@ -25,6 +27,8 @@ pub struct InstallationTab {
 impl InstallationTab {
     pub fn new() -> Self {
         Self {
+            #[cfg(windows)]
+            setup: Default::default(),
             frame: crate::frame_installer::FrameInstaller::new(),
             drivers: vec![],
             last_update_instant: Instant::now(),
@@ -64,6 +68,10 @@ impl InstallationTab {
     }
 
     pub fn ui(&mut self, ui: &mut Ui) -> Vec<InstallationTabRequest> {
+        self.show(ui, false)
+    }
+
+    pub fn show(&mut self, ui: &mut Ui, welcome: bool) -> Vec<InstallationTabRequest> {
         let mut requests = vec![];
 
         let now = Instant::now();
@@ -76,11 +84,35 @@ impl InstallationTab {
         }
 
         ScrollArea::vertical().show(ui, |ui| {
-        ui.heading(crate::i18n::tr("1. Prepare your Windows PC"));
+            use crate::i18n::tr;
+            ui.heading(tr("1. Prepare your Windows PC"));
+            #[cfg(windows)]
+            {
+                self.setup.ui(ui);
+                ui.add_enabled_ui(!crate::desktop_service::busy(), |ui| {
+                    ui.collapsing(tr("Manual PC controls"), |ui| {
+                        self.manual(ui, welcome, &mut requests);
+                    });
+                });
+            }
+            #[cfg(not(windows))]
+            self.manual(ui, welcome, &mut requests);
+
+            ui.separator();
+            ui.heading(tr("2. Set up Steam Frame"));
+            self.frame.ui(ui);
+            ui.separator();
+            ui.heading(tr("3. Start streaming"));
+            ui.label(tr("After pairing, keep this window running. On Frame open SurfXR, select Find PCs, choose this PC, then select Desktop or SteamVR."));
+        });
+        requests
+    }
+
+    fn manual(&mut self, ui: &mut Ui, welcome: bool, requests: &mut Vec<InstallationTabRequest>) {
         ui.label(crate::i18n::tr("Allow the firewall rule once. Register the driver for PC VR. For desktop streaming, install and start the service."));
 
         ui.vertical_centered_justified(|ui| {
-            if ui.button(crate::i18n::tr("Run setup wizard")).clicked() {
+            if !welcome && ui.button(crate::i18n::tr("Run setup wizard")).clicked() {
                 requests.push(InstallationTabRequest::OpenSetupWizard);
             }
             ui.columns(2, |ui| {
@@ -141,15 +173,16 @@ impl InstallationTab {
         ui.add_space(12.0);
         ui.heading(crate::i18n::tr("Desktop streaming service"));
         crate::desktop_service::ui(ui);
-        ui.separator();
-        ui.heading(crate::i18n::tr("2. Set up Steam Frame"));
-        self.frame.ui(ui);
-        });
-        requests
+        #[cfg(windows)]
+        if crate::desktop_service::busy() || requests.iter().any(|r| matches!(r,
+            InstallationTabRequest::ServerRequest(ServerRequest::RemoveFirewallRules |
+                ServerRequest::UnregisterDriver(_)))) {
+            self.setup.clear();
+        }
     }
 }
 
-fn same_driver(left: &std::path::Path, right: &std::path::Path) -> bool {
+pub(crate) fn same_driver(left: &std::path::Path, right: &std::path::Path) -> bool {
     match (left.canonicalize(), right.canonicalize()) {
         (Ok(left), Ok(right)) => if cfg!(windows) {
             left.to_string_lossy().eq_ignore_ascii_case(&right.to_string_lossy())
@@ -162,6 +195,36 @@ fn same_driver(left: &std::path::Path, right: &std::path::Path) -> bool {
 mod tests {
     use super::*;
     use eframe::egui::{self, Event, Modifiers, PointerButton, RawInput, Rect, Pos2, epaint::Shape};
+    #[cfg(windows)]
+    #[test]
+    fn first_run_shows_three_steps_without_manual_actions_or_writes() {
+        use crate::i18n::{Language, set_language};
+        for (language, action, pair, last, manual) in [
+            (Language::English, "Set up this PC", "Install or update and pair", "3. Start streaming", "Remove firewall rules"),
+            (Language::SimplifiedChinese, "一键配置电脑", "安装或更新并配对", "3. 开始串流", "移除防火墙规则"),
+        ] {
+            set_language(language);
+            let context = egui::Context::default();
+            let mut tab = InstallationTab::new();
+            let mut frame = || context.run_ui(RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(900., 1600.))),
+                ..Default::default()
+            }, |ui| { egui::CentralPanel::default().show(ui, |ui| {
+                let _ = super::super::SetupWizard::new().ui(ui);
+                for req in tab.show(ui, true) {
+                    assert!(matches!(req, InstallationTabRequest::ServerRequest(ServerRequest::GetDriverList)));
+                }
+            }); });
+            let _ = frame();
+            let output = frame();
+            let labels: Vec<_> = output.shapes.iter().filter_map(|shape| match &shape.shape {
+                Shape::Text(t) => Some(t.galley.text()), _ => None,
+            }).collect();
+            for expected in [action, pair, last] { assert!(labels.contains(&expected), "{expected}: {labels:?}"); }
+            assert!(!labels.contains(&manual));
+        }
+    }
+
     #[test]
     fn other_drivers_are_hidden_until_the_secondary_list_is_opened() {
         crate::i18n::set_language(crate::i18n::Language::English);
@@ -172,7 +235,7 @@ mod tests {
         let mut frame = |events| context.run_ui(RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(1200.0, 2400.0))),
             events, ..Default::default()
-        }, |ui| { egui::CentralPanel::default().show(ui, |ui| { tab.ui(ui); }); });
+        }, |ui| { egui::CentralPanel::default().show(ui, |ui| { tab.manual(ui, false, &mut vec![]); }); });
         frame(vec![]);
         let output = frame(vec![]);
         let texts: Vec<_> = output.shapes.iter().filter_map(|shape| match &shape.shape {

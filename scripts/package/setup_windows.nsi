@@ -14,7 +14,6 @@ BrandingText "SurfXR ${RELEASE_ID}"
 !define APPKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\SurfXR"
 !define MUI_ABORTWARNING
 !define MUI_FINISHPAGE_RUN "$INSTDIR\SurfXR Dashboard.exe"
-!define MUI_FINISHPAGE_RUN_NOTCHECKED
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES

@@ -28,3 +28,7 @@ Update PC `frame-installer/` with Dashboard: it contains the matching PC-side ad
 Dashboard accepts an IPv4 address, hostname or explicit user@host. It supplies steamos when no user is given and defaults to LAN. Full PC packages include frame-client. Use Advanced options to override the folder, preview locally or uninstall with confirmation. Changing the address, link or package clears the prior result and cancels pending uninstall confirmation.
 
 The installer offers recent discovery requests and a background frame.local lookup. These are address hints only. Selecting Last paired restores the link and IPv4 from frame-install-last.json beside the session file if the trusted device still matches. No password or login name is saved. Discovery does not contact SSH, install software or grant trust.
+
+### Windows first run
+
+The welcome screen and Installation page use the same three steps. **Set up this PC** reuses Dashboard's authorized service worker for installation, LAN firewall rules and startup. It does not replace an installed service or change boot preferences. The optional SteamVR step uses the logged-in user's OpenVR registration and checks the result. Use **Manual PC controls** to stop and update an existing service after ending any active stream. Frame installation still requires explicit target selection and SSH verification. The third step explains how to connect from Frame.

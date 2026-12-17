@@ -5,7 +5,8 @@ Set-StrictMode -Version Latest
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $repository=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $parent=Join-Path $repository 'build/tests'
-$fixture=Join-Path $parent ('portable-adapter-'+[Guid]::NewGuid().ToString('N'))
+# Keep nested fixture paths under MAX_PATH for NSIS 3 on deep Windows checkouts.
+$fixture=Join-Path $parent ('pkg-'+[Guid]::NewGuid().ToString('N').Substring(0,16))
 $saved=@{}
 foreach($name in @('SURFXR_MSVC_REDIST_DIR','SURFXR_FRAME_CLIENT_ZIP','SURFXR_RELEASE_ID')) {
     $saved[$name]=[Environment]::GetEnvironmentVariable($name,'Process')

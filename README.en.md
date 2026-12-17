@@ -32,12 +32,17 @@ Boundary synchronization updates **the PC SteamVR live room boundary and standin
 
 ### First connection
 
-Use Windows 10/11 x64 and Steam Frame. The full Windows Setup and portable packages include the headset client. You can use either package without installing WSL or a compiler. GitHub's **Code → Download ZIP** contains source code. This guide follows the main branch, so older builds may look different.
+Use Windows 10/11 x64 and Steam Frame. Check [Releases](https://github.com/1506594736/SurfXRStreamer/releases) for a matching package. If only source is available, wait for a package or have a maintainer run [Build only](https://github.com/1506594736/SurfXRStreamer/actions/workflows/build.yml) and download `windows-packages` from a successful run. GitHub's **Code → Download ZIP** contains source code.
 
-1. **Open Dashboard.** Launch SurfXR from the Start menu after Setup, or extract the entire portable ZIP and run `SurfXR Dashboard.exe`. Select English or Simplified Chinese in the sidebar. Choose **Continue to Installation** in the welcome screen or **Installation** in the sidebar.
-2. **Prepare the PC.** Add firewall rules once. To stream the desktop, install or update the desktop service and start it. For PC VR, install Steam and SteamVR and check that the SurfXR driver is registered.
-3. **Install on Frame.** Enable developer mode and SSH on the headset. Use the same LAN as the PC or the 6 GHz direct link. Select a discovered address or enter the **headset IP** under **Set up Steam Frame** and select the link. The default login is `steamos`. For another account, enter `user@address`. Choose **Install or update and pair**, verify the device in the SSH window and sign in.
-4. **Connect.** Once paired, leave Dashboard running. Open SurfXR on Frame, select the link and find your PC. If entering an address manually here, use the **PC IP**. Choose Desktop or SteamVR. Select Disconnect to stop streaming.
+Run `SurfXR-Windows-setup.exe` and leave **Run SurfXR** checked on the last page. For the portable version, extract the entire ZIP and run `SurfXR Dashboard.exe`. Both full packages include the headset client. No WSL or compiler is needed. This guide follows the main branch. Older builds may look different.
+
+1. **Prepare the PC.** On the welcome screen or under **Installation**, choose **Set up this PC** and approve the Windows prompt. SurfXR configures local network firewall rules and installs and starts the desktop service as needed. For desktop only, you can uncheck the VR option. For PC VR, install Steam and SteamVR, open SteamVR once and run setup with the VR option checked. If SteamVR is missing, desktop setup still works.
+2. **Install on Frame.** Enable developer mode and SSH on Frame. Use the same LAN as the PC or the 6 GHz direct link. Under **Set up Steam Frame**, verify a suggested address or enter the **headset IP**. Choose the link, select **Install or update and pair**, verify the device in the SSH window and sign in. The default user is `steamos`. For another account enter `user@address`. Skip this step if the matching client is already installed and paired.
+3. **Start streaming.** Once paired, keep Dashboard running. Open SurfXR on Frame, select the same link, choose **Find PCs**, select your computer, then choose **Desktop** or **SteamVR**. When entering an address on Frame, use the **PC IP**.
+
+**Next time**, connect from the headset with Dashboard and the service running. After a reboot, use **Installation → Manual PC controls → Start service** if needed. Boot startup is optional under **Quick setup → Startup & diagnostics**.
+
+**When upgrading**, guided setup preserves an installed service. To update the service binary, end streaming and use **Installation → Manual PC controls** to stop, install or update, then start the service. Driver checks and firewall removal are also available there.
 
 **Finding a headset.** Installation tries `frame.local` and lists LAN addresses that sent discovery requests to Dashboard in the last minute. Use **Find Frame** to retry or type the IP on first installation. Verify each address before installing. Choosing a suggestion only fills the form. After successful pairing, **Last paired** recalls the address and link while the trusted record matches. Enter a custom SSH username again if needed.
 
@@ -69,7 +74,7 @@ Steam Frame runs Linux-based SteamOS and uses the ARM64 client. WSL on a PC supp
 | Sound and microphone | Use Quick setup → Sound for game audio and Advanced → Audio for microphone routing. Default playback follows device changes. On exit SurfXR tries to restore temporary mute and Steam microphone gain changes. |
 | Performance and recovery | See latency components under Performance. Unified streaming retries established connections after a timeout. Frame skips stale pictures during a backlog while keeping future pictures queued. |
 | Resolution, frame rate, bitrate and desktop monitor count | PC **Quick setup → Picture & performance**. The headset's `Stream` page also edits the corresponding stream settings. VR resolution/frame-rate changes require a manual SteamVR restart; bitrate can change during streaming. |
-| Desktop access and audio | PC **SurfXR features → Desktop streaming**. Check desktop service status under **Installation**. |
+| Desktop access and audio | PC **SurfXR features → Desktop streaming**. Check desktop service status under **Installation → Manual PC controls**. |
 | Headset image processing, devices and diagnostics | SurfXR `Image`, `Devices` and `Diagnostics`. See [Mini HUD](#mini-hud) below for the small statistics overlay. |
 | Prepare desktop streaming at boot | PC **Quick setup → Startup & diagnostics → Start desktop streaming automatically at boot**. This configures service startup and the tray Dashboard at sign-in, with administrator approval. Use **Start service** to start it immediately. |
 | Dashboard sign-in startup and log level | PC **Quick setup → Startup & diagnostics**. Dashboard can start independently in the tray. Logs default to Warning; Debug enables detail and severity changes apply immediately. |
@@ -132,7 +137,7 @@ At the bottom of the keyboard, choose `IN SPACE`, `LEFT HAND` or `RIGHT HAND`. W
 | Symptom | Check first |
 |---|---|
 | PC not found or connection never completes | Dashboard is running, the link/address is correct, the device is trusted and firewall rules were added. After changing the PC installation folder, add rules again from the new Dashboard, then run `Find PCs`. |
-| No desktop picture | Check the desktop service under PC **Installation**. Read the headset status card's error and suggested action, then select `Desktop` to reconnect. |
+| No desktop picture | Check the desktop service under PC **Installation → Manual PC controls**. Read the headset status card's error and suggested action, then select `Desktop` to reconnect. |
 | Desktop works but SteamVR is black or fails to start | Check PC SteamVR status, SurfXR driver registration and the headset error. After addressing the error, select `SteamVR` again, or continue with `Desktop`. Confirm that PC and headset use matching releases. |
 | Stuttering or high delay | Reduce bitrate first and check link stability. Then adjust resolution or frame rate and restart SteamVR. Observe changes with the HUD and change one setting at a time. |
 | No sound or no microphone in an application | Check PC desktop audio/audio-device settings, Windows and headset volume, and mute state. With the default Steam microphone route, select `Steam Streaming Microphone` as the input in your game or voice application. |

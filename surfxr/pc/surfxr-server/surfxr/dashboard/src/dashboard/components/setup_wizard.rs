@@ -1,5 +1,7 @@
 use crate::{dashboard::ServerRequest, i18n::tr};
-use eframe::egui::{Button, ScrollArea, Ui};
+use eframe::egui::Ui;
+#[cfg(not(windows))]
+use eframe::egui::{Button, ScrollArea};
 
 pub enum SetupWizardRequest {
     ServerRequest(ServerRequest),
@@ -13,6 +15,27 @@ impl SetupWizard {
         Self
     }
 
+    #[cfg(windows)]
+    pub fn ui(&mut self, ui: &mut Ui) -> Option<SetupWizardRequest> {
+        let mut request = None;
+        ui.horizontal_wrapped(|ui| {
+            ui.heading(tr("Welcome to SurfXR"));
+            crate::i18n::settings_selector(ui);
+            if ui.button(tr("Back to Dashboard")).clicked() {
+                request = Some(SetupWizardRequest::Close { finished: true });
+            }
+        });
+        ui.collapsing(tr("Reset settings"), |ui| {
+            ui.label(tr("Your existing settings are kept when updating. Reset only if you want to start over."));
+            if ui.button(tr("Reset settings")).clicked() {
+                request = Some(SetupWizardRequest::ServerRequest(ServerRequest::UpdateSession(Box::default())));
+            }
+        });
+        ui.separator();
+        request
+    }
+
+    #[cfg(not(windows))]
     pub fn ui(&mut self, ui: &mut Ui) -> Option<SetupWizardRequest> {
         let mut request = None;
         ScrollArea::vertical().show(ui, |ui| {

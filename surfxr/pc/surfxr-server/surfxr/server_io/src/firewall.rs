@@ -6,6 +6,12 @@ use std::{
     process::Command,
 };
 
+// Stable names for the Windows setup worker's application-scoped LAN rules.
+pub const SETUP_LAN_RULES: [&str; 5] = [
+    "SurfXR LAN Dashboard", "SurfXR LAN Daemon", "SurfXR LAN Desktop",
+    "SurfXR LAN SteamVR x64", "SurfXR LAN SteamVR x86",
+];
+
 fn netsh_add_rule_command_string(rule_name: &str, program_path: &Path) -> String {
     format!(
         "netsh advfirewall firewall add rule name=\"{}\" dir=in program=\"{}\" action=allow",
@@ -14,8 +20,21 @@ fn netsh_add_rule_command_string(rule_name: &str, program_path: &Path) -> String
     )
 }
 
-fn netsh_delete_rule_command_string(rule_name: &str) -> String {
-    format!("netsh advfirewall firewall delete rule name=\"{rule_name}\"")
+// An installation may have the old rules, the LAN-only rules, or both.
+// Missing optional rules must not turn a successful removal into an error.
+fn removal_script() -> String {
+    let mut commands = String::from("netsh advfirewall show currentprofile state >nul || exit /b 1");
+    for name in SETUP_LAN_RULES.into_iter().chain([
+        "SteamVR SURFXR vrserver", "SurfXR Dashboard",
+        "SURFXR Frame Desktop", "SURFXR Frame Desktop SYSTEM",
+        "SURFXR Frame Daemon", "SURFXR Frame Daemon SYSTEM",
+    ]) {
+        commands.push_str(&format!(
+            "\nnetsh advfirewall firewall show rule name=\"{name}\" >nul\nif not errorlevel 1 (\n  netsh advfirewall firewall delete rule name=\"{name}\" || exit /b 1\n)"
+        ));
+    }
+    commands.push_str("\nexit /b 0");
+    commands
 }
 
 // Errors:
@@ -47,29 +66,19 @@ pub fn firewall_rules(
     } else {
         let script_path = env::temp_dir().join("surfxr_firewall_rules.bat");
         let mut firewall_rules_script_content = if matches!(action, FirewallRulesAction::Add) {
-            format!(
-                "{}\n{}\n{}",
-                netsh_add_rule_command_string(
-                    "SteamVR SURFXR vrserver",
-                    &openvrpaths::steamvr_root_dir()
-                        .map_err(|_| -1)?
-                        .join("bin")
-                        .join("win64")
-                        .join("vrserver.exe")
-                ),
-                netsh_add_rule_command_string("SurfXR Dashboard", &filesystem_layout.dashboard_exe()),
-                netsh_add_rule_command_string(
-                    "SteamVR SURFXR vrserver",
-                    &openvrpaths::steamvr_root_dir()
-                        .map_err(|_| -1)?
-                        .join("bin")
-                        .join("win32")
-                        .join("vrserver.exe")
-                ),
-            )
+            let mut commands = netsh_add_rule_command_string("SurfXR Dashboard", &filesystem_layout.dashboard_exe());
+            if let Ok(root) = openvrpaths::steamvr_root_dir() {
+                for arch in ["win64", "win32"] {
+                    let path = root.join("bin").join(arch).join("vrserver.exe");
+                    if path.is_file() {
+                        commands.push('\n');
+                        commands.push_str(&netsh_add_rule_command_string("SteamVR SURFXR vrserver", &path));
+                    }
+                }
+            }
+            commands
         } else {
-            format!("{}\n{}",netsh_delete_rule_command_string("SteamVR SURFXR vrserver"),
-                netsh_delete_rule_command_string("SurfXR Dashboard"))
+            removal_script()
         };
         // Reuse the existing explicit/elevated rule action for both host paths.
         // The service uses its installed Program Files executable, not sources.
@@ -83,10 +92,6 @@ pub fn firewall_rules(
                 firewall_rules_script_content.push_str(&format!("\n{}",netsh_add_rule_command_string("SURFXR Frame Desktop SYSTEM",&service)));
                 let daemon=PathBuf::from(root).join("SurfXRDesktop").join("surfxr-daemon.exe");
                 firewall_rules_script_content.push_str(&format!("\n{}",netsh_add_rule_command_string("SURFXR Frame Daemon SYSTEM",&daemon)));
-            }
-        }else{
-            for name in ["SURFXR Frame Desktop","SURFXR Frame Desktop SYSTEM","SURFXR Frame Daemon","SURFXR Frame Daemon SYSTEM"] {
-                firewall_rules_script_content.push_str(&format!("\n{}",netsh_delete_rule_command_string(name)));
             }
         }
         fs::write(&script_path, firewall_rules_script_content).map_err(|_| -1)?;
@@ -103,4 +108,13 @@ pub fn firewall_rules(
     } else {
         Err(exit_status.code().unwrap())
     }
+}
+
+#[test]
+fn manual_removal_covers_guided_and_legacy_installs() {
+    let script = removal_script();
+    for name in SETUP_LAN_RULES.into_iter().chain(["SURFXR Frame Daemon SYSTEM", "SteamVR SURFXR vrserver"]) {
+        assert!(script.contains(&format!("delete rule name=\"{name}\"")));
+    }
+    assert!(script.ends_with("exit /b 0"));
 }

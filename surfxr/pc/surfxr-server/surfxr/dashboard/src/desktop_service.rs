@@ -36,18 +36,31 @@ pub fn start_user_host() -> Option<Child> {
         None
     }
 }
-pub fn action(action: &str) {
-    if BUSY.swap(true, Ordering::AcqRel) { return; }
+pub fn busy() -> bool { BUSY.load(Ordering::Acquire) }
+
+// Manual service operations and guided setup share one exclusive slot.
+pub fn run_task(task: impl FnOnce() + Send + 'static) -> bool {
+    if BUSY.swap(true, Ordering::AcqRel) { return false; }
     *ERROR.lock().unwrap() = None;
-    let action = action.to_owned();
     std::thread::spawn(move || {
+        struct Release;
+        impl Drop for Release {
+            fn drop(&mut self) { BUSY.store(false, Ordering::Release); }
+        }
+        let _release = Release;
+        task();
+    });
+    true
+}
+pub fn action(action: &str) {
+    let action = action.to_owned();
+    run_task(move || {
         #[cfg(windows)]
         if matches!(action.as_str(), "automatic" | "manual") {
             if let Err(error) = crate::desktop_startup::set_automatic(action == "automatic") {
                 surfxr_common::warn!("Desktop service action did not complete: {error}");
                 *ERROR.lock().unwrap() = Some(error);
             }
-            BUSY.store(false, Ordering::Release);
             return;
         }
         #[cfg(windows)]
@@ -63,7 +76,6 @@ pub fn action(action: &str) {
                 *ERROR.lock().unwrap() = Some(error);
             }
         }
-        BUSY.store(false, Ordering::Release);
     });
 }
 pub fn status() -> ServiceStatus {

@@ -10,6 +10,10 @@ mod tray;
 mod desktop_startup;
 #[cfg(windows)]
 mod service_elevation;
+#[cfg(windows)]
+mod setup_firewall;
+#[cfg(windows)]
+mod pc_setup;
 
 #[cfg(not(target_arch = "wasm32"))]
 mod data_sources;

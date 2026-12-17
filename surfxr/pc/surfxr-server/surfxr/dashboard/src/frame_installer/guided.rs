@@ -41,7 +41,7 @@ impl FrameInstaller {
             ui.ctx()
                 .request_repaint_after(std::time::Duration::from_millis(250));
         }
-        ui.heading(tr("Steam Frame client"));
+        ui.label(tr("Already paired with this version? Go straight to step 3."));
         ui.label(tr("Enable developer mode and SSH on Frame. Use the same network as this PC or the 6 GHz direct link."));
         ui.add_enabled_ui(!self.busy(), |ui| {
             let mut changed = self.suggestions.ui(ui, &mut self.target, &mut self.direct);
@@ -149,7 +149,6 @@ impl FrameInstaller {
                 }
             });
         }
-        ui.separator();
     }
 }
 

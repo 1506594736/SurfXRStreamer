@@ -1,5 +1,7 @@
 mod appearance;
 mod components;
+#[cfg(windows)]
+pub(crate) use components::same_driver as same_driver_path;
 mod exit_confirmation;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod preview;
@@ -265,7 +267,10 @@ impl eframe::App for Dashboard {
                         }
                         SetupWizardRequest::Close { finished } => {
                             if finished {
-                                self.selected_tab = Tab::Installation;
+                                #[cfg(windows)]
+                                { self.selected_tab = Tab::Devices; }
+                                #[cfg(not(windows))]
+                                { self.selected_tab = Tab::Installation; }
                                 requests.push(ServerRequest::SetSessionValues(vec![
                                     PathValuePair {
                                         path: surfxr_packets::parse_path(
@@ -279,6 +284,12 @@ impl eframe::App for Dashboard {
 
                             self.setup_wizard_open = false;
                         }
+                    }
+                }
+                #[cfg(windows)]
+                for request in self.installation_tab.show(ui, true) {
+                    if let components::InstallationTabRequest::ServerRequest(req) = request {
+                        requests.push(req);
                     }
                 }
             });
