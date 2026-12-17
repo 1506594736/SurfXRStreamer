@@ -128,3 +128,9 @@ On an established unified control or keepalive timeout, the mode owner releases 
 ## Dashboard installation
 
 Blank destinations, malformed numeric IPv4 addresses, loopback, unspecified, multicast and broadcast addresses cannot start a headset installation. Hostnames and explicit user@host remain available. Selecting a different destination cancels the previous uninstall confirmation. These UI checks use no network operations. The existing package verification and authenticated pairing receipt still apply during installation.
+
+## P2 gaze and installer
+
+Gaze keeps independent eyes and the original 100 ms freshness checks. Suppress movement below 1.5 source pixels per axis. Only two same-direction steps, with each interval in 1–30 ms and sample age at most 30 ms, can lead the current position. Limit lead to 8 ms and one eighth of the crop per axis. On reversal or tracking reset use the measured position. Peripheral taps are limited to the outer base-image bands and clamped per eye. This adds sampling work in those bands without another render pass.
+
+Installation suggests up to eight private or link-local IPv4 addresses for 60 seconds. Name resolution runs in a background task. Discovery can neither write trust nor start installation. Persist only the host, IPv4 and link after an authenticated installation receipt and session trust confirmation. Require the hostname and address to match a trusted session entry before offering reuse. A mismatch leaves manual entry and local discovery available.
