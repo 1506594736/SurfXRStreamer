@@ -71,6 +71,7 @@
 | V07 | [frame loop](../frame/xr/frame_loop.cpp)：OpenXR 生命周期/shouldRender、有效 stereo pair | 遵守运行时契约和有效图像要求 | **保留**；不能把暂时不可呈现升级为传输断开 |
 | V08 | [foveation renderer](../frame/xr/foveation_renderer.cpp)：GPU fence/图像资源完成与 decoder lease | 防 GPU 使用中覆盖/释放资源和设备错误 | **保留正确性**；改流水线消除不必要同步，不能直接删 fence/lease |
 | V09 | [desktop pacing](../pc/desktop/pacing.hpp)：按目标帧率/包计划等待 | 用户设置帧率与带宽调度所需；错误截止时间会卡流 | **保留正确的调度**；变更码率应更新调度，不能追加固定恢复等待 |
+| V10 | [PC 自适应码率](../pc/surfxr-server/surfxr/server_core/src/bitrate.rs)：解码持续超时后限制每帧字节数 | 防解码积压，按当前编码帧率换算为 bps。仅采纳能匹配编码帧的反馈，保留最近 1024 帧 | 连续一个标称秒的健康样本后，每次常规更新放宽上限 2%，仍受网络、编码和用户配置约束。无额外等待，固定码率不适用 |
 
 ## 非运行时检查
 
