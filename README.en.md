@@ -62,7 +62,7 @@ Steam Frame runs Linux-based SteamOS and uses the ARM64 client. WSL on a PC supp
 | Upgrades | Keep trusted devices and manual IPs. Pair again if an older build already erased a device. |
 | Startup check | After authentication, unified streaming briefly samples the downlink. Only the first adaptive VR target uses this estimate. Desktop and fixed VR targets retain the configured values. |
 | Live diagnosis | Open Statistics during VR streaming for sustained rendering, encoding, estimated network, decoding, queue and headset FPS issues. Chinese and English are available. |
-| Clipboard | Off by default on both devices. On PC open **Settings → SurfXR features → Desktop streaming** and enable **Keyboard & mouse input** and **Sync clipboard text**. On Frame press left View on the desktop and enable **Sync clipboard text** in **Devices**. Copy new text during unified desktop streaming and paste on the other device. |
+| Clipboard | Off by default on both devices. On PC open **Settings → SurfXR features → Desktop streaming** and enable **Keyboard & mouse input** and **Sync clipboard text**. On Frame, click left `View` once in desktop mode to open settings and enable **Sync clipboard text** in **Devices**. Copy new text during unified desktop streaming and paste on the other device. |
 | Decoder recovery | The launcher prefers hardware decoding. For H.264 and 8-bit HEVC, device failures or repeated busy errors can trigger software decoding up to 12,582,912 pixels per stream. Lower the resolution if playback slows down. |
 | Encoder fallback | Desktop tries hardware H.264 if HEVC initialization fails. Unified VR can retry H.264 on NVIDIA and AMD for 8-bit SDR. Intel VR retains its oneVPL HEVC restriction. |
 | Encoding | Choose a codec, preset, multi-pass mode and gaze streaming in Picture & performance. Unified VR selects NVIDIA NVENC, AMD AMF or Intel oneVPL based on the GPU. Driver support varies. AMD and Intel still need hardware verification. |
@@ -82,42 +82,50 @@ Clipboard sync requires matching builds, the Windows desktop service and a heads
 
 ### Steam Frame controllers and built-in menus
 
-Press left `View` once on the desktop or hold it for 0.8 seconds in VR to open SurfXR settings. On the virtual keyboard, use `SWAP`, `WIN←` or `WIN→` to switch or snap windows. Push the stick lightly for fine scrolling. While gripping a panel, the dominant stick axis controls scale horizontally or distance vertically.
+During streaming, **double-click left `View`** to switch between the PC desktop and SteamVR. A single click opens a different menu in each mode.
 
+| Controller action | PC desktop | SteamVR game |
+|---|---|---|
+| Click left `View` | Toggle SurfXR settings | Toggle the SteamVR dashboard overlay |
+| Double-click left `View` | Enter or return to SteamVR | Return to the desktop |
+| Hold left `View` for about 0.8 seconds | No action | Open SurfXR settings |
+| Click right `Menu` | Toggle the virtual keyboard | Toggle the virtual keyboard |
+| Double-click right `Menu` | Enter or return to SteamVR | Return to the desktop |
 
-These controls apply to **Steam Frame controllers** in an active SurfXR streaming session. Other devices may have different layouts. Ordinary PC VR game controls follow SteamVR/game bindings.
+A single click takes effect about 0.35 seconds after release. To double-click, press the same button again within 0.35 seconds of the first release.
 
-**Open the SurfXR settings menu:**
+**SteamVR dashboard won't open?** Enable **Devices → VR Controllers** in SurfXR settings on the headset and check that the SteamVR system button is still bound. SurfXR reserves left `View`. Other game controls follow your SteamVR and game bindings.
 
-1. Click and release the **right `Menu`** button, then wait about 0.35 seconds for the virtual keyboard.
-2. Aim a controller ray at `SETTINGS` at the top of the keyboard and pull the trigger. Select `STREAM`, `IMAGE`, `DEVICES` or `DIAGNOSTICS`.
-3. Select `CLOSE` at the top right to hide settings, or `KEYBOARD` to return to the keyboard. If the keyboard remains visible, click right `Menu` once more to hide it and restore game controls. In desktop mode, you can also aim at the empty area immediately below a screen to reveal its control strip and select the rightmost `SETTINGS` circle directly.
+#### SurfXR settings and virtual keyboard
 
-Entering SteamVR prepares the PC runtime in the background while the current desktop keeps playing. Switching no longer deliberately displays a frozen desktop; the media-session handoff can still have a brief gap before the next source's first frame. A small notice near the center on the lower right appears during initial waiting, desktop/VR transitions and recovery, over the live source when available. It hides when the transition completes. Its `X` or one right `Menu` click dismisses only that transition; a later transition can show it again. **Diagnostics → Overlays → Switching HUD** in Dashboard or in-stream settings persistently disables or enables it (default on), independently of the performance Mini HUD.
+- **Open settings** from the `SETTINGS` button at the top of the keyboard to access `STREAM`, `IMAGE`, `DEVICES` and `DIAGNOSTICS`. On the desktop, you can also aim just below the screen and select `SETTINGS` at the right end of the control strip.
+- **Close settings** with `CLOSE SETTINGS` at the top right. The keyboard reappears if it was visible before you opened settings.
+- **Go straight from settings to the keyboard** by clicking right `Menu` once. After the keyboard appears, click again to hide it.
 
-**Shortcuts:**
+#### Connection and switching notices
 
-| Button | Action |
+A small notice appears in the lower right during initial connection, mode changes and recovery. It disappears automatically when the operation finishes. While waiting for SteamVR to start on the PC, SurfXR keeps the desktop live when possible. The screen may briefly go black as the video source changes.
+
+**While a notice is visible, clicking right `Menu` only dismisses that notice.** To use the keyboard, click again once the notice is gone. To turn off future notices, disable **Diagnostics → Overlays → Switching HUD** in the headset's SurfXR Dashboard or in-stream settings. This option is on by default and independent of the [performance Mini HUD](#mini-hud).
+
+#### Desktop and panel controls
+
+Aim the controller ray at the target first. These controls apply to the PC desktop and SurfXR panels.
+
+| Action | How to do it |
 |---|---|
-| Right `Menu`, single click | Toggle the virtual keyboard; when settings are open, return to the keyboard. A single click waits about 350 ms after release to distinguish it from a double-click. |
-| Right `Menu`, quick double-click | Switch between desktop and SteamVR modes. The double-click window is 350 ms. |
-| Left `View` (desktop) | Click to open or close SurfXR settings. Double-click to switch to SteamVR. |
-| Left `View` (PC VR) | Click to toggle the PC SteamVR dashboard, double-click to return to desktop, or hold for 0.8 seconds to open SurfXR settings. Single clicks take effect about 350 ms after release. The dashboard requires VR CONTROLLERS and the SteamVR system binding. SurfXR reserves View. |
+| Left-click or drag | Pull either trigger. Hold it and move the controller to drag. Either bumper, right `A` or left D-pad `↓` also clicks. |
+| Right-click | Press right `B`, left D-pad `←` or either thumbstick. |
+| Scroll continuously | Aim at the desktop, release the grip and move the thumbstick up or down. Push lightly to scroll slowly or fully to scroll quickly. |
+| Move one page at a time | In apps that support paging, select `PGUP` or `PGDN` on the virtual keyboard. |
+| Switch or snap windows | On the virtual keyboard, select `SWAP` to switch windows or `WIN←` / `WIN→` to snap the active window to either side. |
+| Move or tilt a panel | Aim at the desktop, keyboard or settings panel. Hold the grip, move or rotate the controller, then release. You can also drag the desktop's bottom `MOVE` strip with the trigger. |
+| Change panel distance or size | While gripping a panel, move the stick vertically for distance or horizontally for size. For diagonal input, the larger movement takes priority. |
+| Change desktop size or curvature | Aim just below the screen to reveal the controls. Hold the trigger on `SIZE` or `CURVE` above the screen and drag horizontally. |
 
-**Desktop, keyboard and panel controls:** aim the controller ray at the target first. These mouse aliases apply in desktop mode or while the local keyboard/settings are visible; they do not define PC VR game bindings.
+The buttons below the desktop are `RESET`, `KEYBOARD`, `CLOSE` and `SETTINGS` from left to right. `CLOSE` hides the current screen. To show it again, select the matching `CAPTURE 1` through `CAPTURE 4` button at the top of the keyboard. Only monitors supplied by the PC have an image.
 
-| Action | Controller input |
-|---|---|
-| Select a control or left-click the desktop | Either trigger or bumper; right `A` and left D-pad `↓` also select. Hold and move over desktop content to drag it. |
-| Right-click the desktop | Right `B`, left D-pad `←`, or click either thumbstick. |
-| Scroll the desktop | Aim at the desktop and move the thumbstick up/down without gripping the panel. |
-| Move or tilt a desktop, keyboard or settings panel | Aim at the panel, hold grip, then move or rotate the controller. Release grip to place it. You can also hold the trigger on a desktop panel's bottom `MOVE` strip to drag it. |
-| Change panel distance or size | While holding the panel with grip, move the thumbstick up/down for distance or left/right for size. |
-| Change desktop screen size or curvature | First aim at the empty area below the screen to reveal its controls. Then hold the trigger on `SIZE` or `CURVE` above the screen and drag horizontally. |
-
-The four circles below a desktop screen are, left to right: `RESET` (reset that panel), `KEYBOARD` (toggle keyboard), `CLOSE` (hide that panel), and `SETTINGS`. Restore hidden screens with `SCREEN 1`–`SCREEN 4` at the top of the keyboard; only monitors supplied by the PC have an image.
-
-At the bottom of the keyboard, `IN SPACE`, `LEFT HAND` and `RIGHT HAND` select a fixed position or attachment to a controller; use the other hand to interact with an attached keyboard. At the top, `IME` switches the PC input method, `RESET` resets the panel layout and `EXIT` ends streaming. If the Steam Frame system menu has taken input focus, close it before interacting with SurfXR.
+At the bottom of the keyboard, choose `IN SPACE`, `LEFT HAND` or `RIGHT HAND`. When the keyboard follows one hand, use the other hand to interact with it. If the Steam Frame system menu takes input focus, close it before using SurfXR.
 
 ### Troubleshooting
 
