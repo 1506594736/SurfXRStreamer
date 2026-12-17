@@ -146,7 +146,7 @@ unsigned shortcut_tests(){
         require(!surfxr::shortcut_buttons(frame,true,up,both).active[0],"fallback_action_validity_required");
     }
     {
-        const auto replay=[](unsigned second,bool lose_focus,bool desktop,bool system){
+        const auto replay=[](unsigned second,bool lose_focus,bool desktop,bool system,unsigned release=180){
             surfxr::ViewShortcut view;
             unsigned presses=0,returns=0,settings=0;bool previous=false;
             for(unsigned t=0;t<=1400;t+=5){
@@ -154,7 +154,7 @@ unsigned shortcut_tests(){
                 frame.visible=true;frame.focused=!(lose_focus&&t==300);frame.sampled_monotonic_ns=t*1'000'000ull;
                 auto& left=frame.hands[0];left.profile=surfxr::TrackingProfile::SteamFrame;
                 left.buttons_active=surfxr::ButtonView;
-                const bool down=(t>=100&&t<180)||(second&&t>=second&&t<second+80);
+                const bool down=(t>=100&&t<release)||(second&&t>=second&&t<second+80);
                 if(down)left.buttons=left.touches=surfxr::ButtonView;
                 const auto action=view.update(frame,!desktop,system&&t==300);
                 returns+=action==surfxr::ViewAction::SwitchMode;
@@ -168,6 +168,8 @@ unsigned shortcut_tests(){
             return 100*settings+10*returns+presses;
         };
         require(replay(0,false,false,false)==1,"view_single_dashboard");
+        require(replay(0,false,false,false,895)==1,"slow_view_click_keeps_dashboard");
+        require(replay(0,false,true,false,740)==100,"slow_view_click_keeps_desktop");
         require(replay(530,false,false,false)==10,"view_double_desktop_without_dashboard");
         require(replay(600,false,false,false)==2,"separate_clicks_open_then_close");
         require(!replay(0,true,false,false)&&!replay(0,false,false,true),"focus_or_system_cancels_view");

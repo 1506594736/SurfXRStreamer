@@ -12,7 +12,7 @@ public:
     // Monotonic wall time, independent of render delta. Inactive hands cancel
     // pending gestures and require 30 ms stable release before re-arming.
     // System input cancels both hands; spatial pose is not button validity.
-    ShortcutResult update(std::uint64_t now_ns,const std::array<bool,2>& active,const std::array<bool,2>& down,bool system_down=false);
+    ShortcutResult update(std::uint64_t now_ns,const std::array<bool,2>& active,const std::array<bool,2>& down,bool system_down=false,bool view=false);
     // Focus/profile changes require a newly observed stable release.
     void reset() noexcept;
     // Logical mode changes consume old clicks, preserving verified release.

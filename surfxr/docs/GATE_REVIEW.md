@@ -81,7 +81,7 @@
 
 时钟修复移除 C01–C08，调整 C09；本轮继续删除 I03/I04 中无必要的固定静默、呈现重置和快捷按钮姿态前置。V05/V06（播放 reserve/周期内等待）仍待验证。T06/T08 可按真实失败记录局部化恢复、合并重复超时；T12 是死状态清理。其余项目的保留依据是身份、安全、资源或实际协议语义，不是抽象的“多检查总更安全”。
 
-I03/I04 原因与方法：旧状态机在切换或 System 后反复等待 350 ms，再要求释放消抖；新点击会延长等待，首张 VR 图像又重置一次。现改为按键生命周期取消：逻辑模式变更清 pending/second，只有已确认稳定释放的手保留 armed；System 按住时持续取消，失效/焦点/profile/采样中断后重新观察释放。已确认释放后的新点击无需额外锁定。30 ms 消抖、30–500 ms 点击长度与 350 ms 单/双击区分语义不变。Frame 只接受原始右 Menu，System/View 和通用 Menu 别名不能充当它。时钟 holdover 和串流失败处理保持上一轮修复。
+I03/I04 原因与方法：旧状态机在切换或 System 后反复等待 350 ms，再要求释放消抖；新点击会延长等待，首张 VR 图像又重置一次。现改为按键生命周期取消：逻辑模式变更清 pending/second，只有已确认稳定释放的手保留 armed；System 按住时持续取消，失效/焦点/profile/采样中断后重新观察释放。已确认释放后的新点击无需额外锁定。消抖 30 ms，双击间隔上限 350 ms。右菜单键点击为 30–500 ms，左 View 键点击为 30 ms 至不足 800 ms。Frame 只接受原始右 Menu，System/View 和通用 Menu 别名不能充当它。时钟 holdover 和串流失败处理保持上一轮修复。
 
 离线证据：`tracking-model` 覆盖连续双击立即反向、第三击只算新单击、System 持续按住/20 ms 假释放、逻辑模式取消半个或按住的旧点击、采样中断、无空间姿态的原始按钮；`vr-ui-model` 覆盖无手部姿态开关键盘/退出设置且只释放旧输入，不发指针事件。确定性时间轴在第二次释放后 30 ms 触发切换，下一毫秒的新按下可参与新手势；System 后观察到 30 ms 稳定释放即可接收新按下，取消原额外 350 ms 静默。此证据是 CPU 模型时间，不是实机显示延迟；物理按键、遮挡与主观快速操作仍需佩戴验收。本轮不新增或修改运行时内部适配。
 
@@ -111,3 +111,9 @@ Manual update checks allow one background request at a time, with a 15-second ne
 Release build validation rejects a versioned OpenXR DT_NEEDED entry: this specifically prevents the observed exit 127 when CI links Ubuntu's `.so.1` but Frame provides SteamVR's unversioned loader. The existing builder supplies a matching public link reference; rebuilding is the recovery. The check runs only on build artifacts, with no installed library, OS/version precheck, network retry or steady-state latency cost.
 
 Frame network discovery previously treated a 200 ms `ip`/`iw` timeout as an empty interface list, including misclassifying an AP when only `iw` failed. Live child wait channels showed `rtnl_dump_ifinfo`, `rtnl_getlink` and `rtnl_lock` during failures. Probes now run off the IPC thread with a one-second command budget; there is at most one probe batch and no retry loop in a user request. A failed or malformed batch is discarded, retaining the last complete snapshot and retrying in the background after one second. The usual five-second refresh remains. Initial discovery still needs a real first snapshot; no address is invented. A successful empty sample clears departed links, and real socket bind/routing and authentication remain authoritative if retained data becomes stale. No active stream is stopped by probe failure. Ordinary requests incur only an in-memory snapshot read, not a longer fixed wait. Shutdown still joins the owned worker; kernel-uninterruptible subprocess teardown can outlast its command budget. Deterministic offline tests cover pending probes, no overlap, failed refresh, recovery and actual interface removal; real device responsiveness is measured separately.
+
+## Frame recovery and input
+
+Left View releases below 800 ms now keep the click path, including 501–799 ms. The 30 ms debounce and 350 ms double-click window are unchanged. An 800 ms hold in VR opens settings once. Right Menu keeps its existing thresholds.
+
+On an established unified control or keepalive timeout, the mode owner releases old readers and UDP bindings before requesting fresh admission. Retry delays are 250, 500, 1000 and 2000 ms, with a 15 s retry scheduling window and the existing per-handshake limits. Only new video renews the attempt budget. No retry on clean peer close, failed authentication, user cancellation or PC stop. This adds no wait on a healthy switch. Verify Wi-Fi interruption, PC disconnect, cancellation during retry and rapid desktop/VR switches on hardware.

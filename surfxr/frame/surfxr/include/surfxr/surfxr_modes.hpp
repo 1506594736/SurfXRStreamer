@@ -1,9 +1,24 @@
 #pragma once
 #include <atomic>
+#include <string_view>
 #include <mutex>
 #include <cstdint>
 
 namespace surfxr::transport {
+// A clean EOF may be an explicit PC disconnect. Only retry a timed-out
+// established link, never admission refusal or an authentication failure.
+struct LinkRecovery {
+    unsigned attempts=0;
+    static bool timeout(std::string_view code){
+        return code=="surfxr_unified_control_timeout"||code=="surfxr_unified_keepalive_timeout"||
+               code=="surfxr_send_timeout";
+    }
+    unsigned next_delay_ms(bool video_progress){
+        if(video_progress)attempts=0;
+        if(attempts>=4)return 0;
+        return 250u<<attempts++;
+    }
+};
 // Unified desktop keeps receiving while the requested VR runtime starts.
 class Modes {
 public:

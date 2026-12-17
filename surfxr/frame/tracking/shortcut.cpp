@@ -25,7 +25,7 @@ ViewAction ViewShortcut::update(TrackingFrame& frame,bool pc_vr,bool system_down
     left.touches&=~ButtonView;
     if(!active||system_down){reset();return ViewAction::None;}
     const auto now=frame.sampled_monotonic_ns;
-    const auto result=gesture_.update(now,{{true,false}},{{down,false}});
+    const auto result=gesture_.update(now,{{true,false}},{{down,false}},false,true);
     if(result.toggle_mode){release_ns_=0;return ViewAction::SwitchMode;}
     if(!pc_vr){
         release_ns_=0;
@@ -48,14 +48,15 @@ void ShortcutGesture::mode_changed() noexcept {
     }
     ++reset_serial_;
 }
-ShortcutResult ShortcutGesture::update(std::uint64_t now,const std::array<bool,2>& active,const std::array<bool,2>& down,bool system_down){
+ShortcutResult ShortcutGesture::update(std::uint64_t now,const std::array<bool,2>& active,const std::array<bool,2>& down,bool system_down,bool view){
     ShortcutResult result;
     // A sampling interruption cannot complete an earlier gesture.
     if(!have_time_||now<last_ns_||now-last_ns_>100'000'000){
         hands_={};
     }
     have_time_=true;last_ns_=now;
-    constexpr std::uint64_t debounce_ns=30'000'000,double_ns=350'000'000,max_click_ns=500'000'000;
+    constexpr std::uint64_t debounce_ns=30'000'000,double_ns=350'000'000,hold_ns=800'000'000;
+    const auto max_click_ns=view?hold_ns-1:500'000'000;
     // System cancels old gestures. Only observed, debounced Menu release can
     // re-arm afterward; inactive time and held buttons cannot satisfy it.
     if(system_down){hands_={};return result;}
@@ -73,7 +74,9 @@ ShortcutResult ShortcutGesture::update(std::uint64_t now,const std::array<bool,2
                 h.pending=false;h.press_ns=h.changed_ns;
             }else{
                 const auto duration=h.changed_ns-h.press_ns;
-                if(duration>=debounce_ns&&duration<=max_click_ns){
+                // A physical release can arrive on the first sample past the hold threshold.
+                if(view&&i==0&&duration>=hold_ns)result.left_hold=true;
+                else if(duration>=debounce_ns&&duration<=max_click_ns){
                     if(h.second)result.toggle_mode=true;
                     else{h.pending=true;h.release_ns=h.changed_ns;}
                 }
@@ -83,7 +86,7 @@ ShortcutResult ShortcutGesture::update(std::uint64_t now,const std::array<bool,2
         }
         // A hold is reported once. The held hand needs a fresh stable
         // release before it can generate another gesture.
-        if(i==0&&h.down&&h.raw&&now-h.press_ns>=800'000'000){
+        if(i==0&&h.down&&h.raw&&now-h.press_ns>=hold_ns){
             result.left_hold=true;h={};continue;
         }
         // A candidate second down within the deadline gets time to settle.

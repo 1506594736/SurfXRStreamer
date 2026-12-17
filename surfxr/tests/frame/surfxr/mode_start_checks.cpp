@@ -6,6 +6,13 @@
 
 namespace surfxr::transport {
 void mode_start_checks(){
+    LinkRecovery recovery;
+    require(LinkRecovery::timeout("surfxr_unified_keepalive_timeout")&&
+            !LinkRecovery::timeout("surfxr_peer_closed")&&!LinkRecovery::timeout("surfxr_unified_auth_failed"),
+            "respect_explicit_disconnect_and_admission");
+    for(auto expected:{250u,500u,1000u,2000u,0u,0u})
+        require(recovery.next_delay_ms(false)==expected,"bounded_reconnect");
+    require(recovery.next_delay_ms(true)==250,"new_video_renews_recovery");
     Modes policy(true);policy.prepare_vr(true);policy.begin();policy.request(false);
     const auto first=policy.preparation();
     require(first&&!policy.pending()&&policy.desktop()&&!policy.desired_desktop(),"preparation_keeps_desktop_source_running");
