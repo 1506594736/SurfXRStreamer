@@ -26,7 +26,7 @@ unsigned number(json_object* o,const char* key,unsigned fallback,unsigned minimu
 bool boolean(json_object* o,const char* key,bool fallback){auto* v=field(o,key);if(!v)return fallback;require(json_object_is_type(v,json_type_boolean),"surfxr_invalid_config_bool");return json_object_get_boolean(v)!=0;}
 std::string string(json_object* o,const char* key,const char* fallback){auto* v=field(o,key);if(!v)return fallback;require(json_object_is_type(v,json_type_string),"surfxr_invalid_config_string");return json_object_get_string(v);}
 }
-Bytes capabilities(const std::string& host,unsigned width,unsigned height,const std::vector<float>& rates,const std::string& version,bool split_streams,bool udp_only,bool gaze,bool frame_inputs,const std::string& client_hostname,bool desktop,bool desktop_tracking,bool pose_time){
+Bytes capabilities(const std::string& host,unsigned width,unsigned height,const std::vector<float>& rates,const std::string& version,bool split_streams,bool udp_only,bool gaze,bool frame_inputs,const std::string& client_hostname,bool desktop,bool desktop_tracking,bool pose_time,bool probe){
     require(width>=32&&width<=4096&&height>=32&&height<=8192&&!rates.empty()&&rates.size()<=16,"surfxr_invalid_capabilities");
     in_addr ip{};require(inet_pton(AF_INET,host.c_str(),&ip)==1,"surfxr_ipv4_required");
     const std::string extra="{\"supports_foveated_encoding\":false,\"encoder_high_profile\":true,\"encoder_10_bits\":false,\"encoder_av1\":false,\"multimodal_protocol\":false,\"prefer_10bit\":false,\"prefer_full_range\":true,\"preferred_encoding_gamma\":1.0,\"prefer_hdr\":false}";
@@ -47,6 +47,7 @@ Bytes capabilities(const std::string& host,unsigned width,unsigned height,const 
         if(frame_inputs)ext.insert(ext.size()-1,std::string(ext.size()>2?",":"")+"\"frame_controller_inputs\":1,\"frame_controller_skeletons\":1,\"frame_controller_state\":1");
         if(frame_inputs||desktop_tracking)ext.insert(ext.size()-1,std::string(ext.size()>2?",":"")+"\"frame_boundary_sync\":1");
         if(desktop)ext.insert(ext.size()-1,std::string(ext.size()>2?",":"")+"\"frame_desktop\":1,\"frame_desktop_input\":1,\"frame_desktop_multimonitor\":1,\"frame_keyboard\":1,\"frame_candidate_click\":1,\"frame_desktop_keyboard\":1");
+        if(desktop&&probe)ext.insert(ext.size()-1,",\"frame_startup_probe\":1");
         if(desktop_tracking)ext.insert(ext.size()-1,std::string(ext.size()>2?",":"")+"\"frame_desktop_tracking\":1,\"frame_desktop_optics\":1");
         if(!client_hostname.empty()){
             require(client_hostname.size()<=63&&client_hostname.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")==std::string::npos,"surfxr_invalid_client_hostname");

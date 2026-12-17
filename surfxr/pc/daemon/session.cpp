@@ -1,4 +1,5 @@
 #include "runtime.hpp"
+#include "surfxr/startup_probe.hpp"
 #include "backend.hpp"
 #include "../desktop/dashboard.hpp"
 #include "../desktop/diagnostics.hpp"
@@ -80,13 +81,21 @@ public:
                         require(ticket_.media_modes&&r.remaining()==2&&r.integer(1)==1,"daemon_media_negotiation_invalid");const auto mode=r.integer(1);
                         require(mode<=1&&(!audio_->media_aes()||mode==1),"daemon_media_negotiation_invalid");protection=static_cast<unified::Protection>(mode);
                     }
-                    r.end();verify_capabilities(desktop_caps_,&keyboard_capable_,&candidate_click_,&desktop_keyboard_);
+                    r.end();verify_capabilities(desktop_caps_,&keyboard_capable_,&candidate_click_,&desktop_keyboard_,&probe_enabled_);
                     keyboard_capable_=keyboard_capable_&&ticket_.input;
                     desktop_keyboard_=desktop_keyboard_&&keyboard_capable_;
                     if(keyboard_capable_){Bytes capabilities{static_cast<std::uint8_t>(candidate_click_&&runtime_.candidate_update?2:1)};
                         if(desktop_keyboard_)capabilities.push_back(1);
                         control_.send(unified::record(Kind::Keyboard,0,capabilities));}video_cipher_->protection(protection);audio_cipher_->protection(protection);incoming_->protection(protection);media_ready_.store(true);
                     report_event("daemon_media_protection",static_cast<unsigned>(protection),EVENTLOG_INFORMATION_TYPE);
+                    if(probe_enabled_)probe_downlink();
+                }else if(record.kind==Kind::KeepAlive&&!record.body.empty()){
+                    const auto& data=record.body;
+                    if(probe_enabled_&&!generation_.load()&&!startup_budget_&&!record.generation&&
+                       data.size()==4&&data[0]==0x53&&data[1]==0x58&&data[2]==1&&data[3]&&data[3]<=250){
+                        startup_budget_=unified::StartupProbe::budget(data[3]);
+                        report_event("daemon_startup_mbps",data[3],EVENTLOG_INFORMATION_TYPE);
+                    }
                 }else if(record.kind==Kind::Begin){
                     require(record.generation>generation_.load()&&record.body.size()==1&&!desktop_caps_.empty()&&!vr_caps_.empty(),"daemon_mode_generation_invalid");
                     mode_.store(0);keyboard_.reset();generation_.store(record.generation);auto phase=Clock::now();if(tracker_){tracker_->stop();tracker_.reset();}report_duration("daemon_tracker_stop_ms",phase);
@@ -103,7 +112,7 @@ public:
                             Bytes body{1};if(enabled&&size)body.insert(body.end(),data,data+size);
                             std::lock_guard<std::mutex> lock(candidate_mutex_);candidate_pending_=std::make_pair(generation,std::move(body));
                         },candidate_click_,true);
-                    if(desktop){backend->desktop(runtime_.desktop,ticket_.fps,ticket_.bitrate,ticket_.input,[this](unsigned count){const auto updated=dashboard_monitors(ticket_,peer_,count);if(updated)monitor_count_.store(updated);return updated?updated:count?0:monitor_count_.load();},[this]{return worker_.idle();},[this]{return prefer_pc_mouse_.load();});}
+                    if(desktop){backend->desktop(runtime_.desktop,ticket_.fps,desktop_rate(),ticket_.input,[this](unsigned count){const auto updated=dashboard_monitors(ticket_,peer_,count);if(updated)monitor_count_.store(updated);return updated?updated:count?0:monitor_count_.load();},[this]{return worker_.idle();},[this]{return prefer_pc_mouse_.load();});}
                     else {if(keyboard_capable_)keyboard_=std::make_unique<Keyboard>(runtime_.candidate_update,candidate_click_);backend->vr(capabilities(vr_caps_),worker_);}
                     mode_.store(desktop?1:2);
                 }else if(record.kind==Kind::End){if(record.generation==generation_.load()){
@@ -137,10 +146,29 @@ public:
 private:
     std::unique_ptr<Keyboard> keyboard_;bool keyboard_capable_=false,candidate_click_=false,desktop_keyboard_=false;
     std::mutex candidate_mutex_;std::optional<std::pair<unsigned,Bytes>> candidate_pending_;
+    bool probe_enabled_=false;
+    unsigned startup_budget_=0;
+    Clock::time_point probed_at_{};
+    void probe_downlink(){
+        using Probe=unified::StartupProbe;
+        Bytes packet(Probe::payload,0);packet[0]=0x53;packet[1]=0x58;
+        probed_at_=Clock::now();
+        for(unsigned i=0;i<Probe::packets&&Clock::now()-probed_at_<std::chrono::milliseconds(60);++i){
+            if(i&&i%16==0)Sleep(1);
+            if(!send(video_,*video_cipher_,video_mutex_,video_record_,0,packet.data(),packet.size()))break;
+        }
+    }
+    unsigned fresh_budget()const{
+        return Clock::now()-probed_at_<std::chrono::seconds(15)?startup_budget_:0;
+    }
+    unsigned desktop_rate()const{
+        const auto budget=fresh_budget();
+        return budget?std::min<unsigned>(ticket_.bitrate,std::max(1u,budget/monitor_count_.load())):ticket_.bitrate;
+    }
     Bytes capabilities(const Bytes& caps){
         auto config=dashboard_audio(ticket_,peer_);Bytes output(65536);
         require(!config.empty()&&config.back()=='}',"daemon_audio_config_invalid");config.pop_back();
-        const auto field=std::string(",\"frame_daemon_media_overhead\":")+std::to_string(video_cipher_->overhead())+"}";config.insert(config.end(),field.begin(),field.end());
+        const auto field=std::string(",\"frame_daemon_media_overhead\":")+std::to_string(video_cipher_->overhead())+",\"frame_startup_budget_mbps\":"+std::to_string(fresh_budget())+"}";config.insert(config.end(),field.begin(),field.end());
         const auto count=runtime_.capabilities(config.data(),config.size(),caps.data(),caps.size(),reinterpret_cast<const std::uint8_t*>(&peer_.sin_addr),output.data(),output.size());
         require(count>0&&static_cast<std::size_t>(count)<=output.size(),"daemon_capabilities_invalid");output.resize(static_cast<std::size_t>(count));return output;
     }

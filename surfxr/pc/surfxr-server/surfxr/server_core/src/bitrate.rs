@@ -32,6 +32,7 @@ pub struct BitrateManager {
     healthy_decoder_frames: usize,
     previous_config: Option<BitrateConfig>,
     update_needed: bool,
+    startup_budget: Option<f32>,
 }
 
 impl BitrateManager {
@@ -59,7 +60,12 @@ impl BitrateManager {
             healthy_decoder_frames: 0,
             previous_config: None,
             update_needed: true,
+            startup_budget: None,
         }
+    }
+
+    pub fn set_startup_budget(&mut self, mbps: u64) {
+        self.startup_budget = Some(mbps as f32 * 1e6);
     }
 
     // Note: This is used to calculate the framerate/frame interval. The frame present is the most
@@ -206,6 +212,7 @@ impl BitrateManager {
         let framerate = 1.0 / f32::min(frame_interval.as_secs_f32(), 1.0);
         let mut bitrate_directives = BitrateDirectives::default();
 
+        let startup = self.startup_budget.take();
         let bitrate_bps = match &config.mode {
             BitrateMode::ConstantMbps(bitrate_mbps) => *bitrate_mbps as f32 * 1e6,
             BitrateMode::Adaptive {
@@ -222,6 +229,9 @@ impl BitrateManager {
 
                 let mut throughput_bps =
                     packet_bytes_average * 8.0 * saturation_multiplier / network_latency_average_s;
+                if let Some(limit) = startup {
+                    throughput_bps = throughput_bps.min(limit);
+                }
                 bitrate_directives.scaled_calculated_throughput_bps = Some(throughput_bps);
 
                 if let Some(cap) = &mut self.decoder_cap_bytes {
@@ -298,6 +308,19 @@ impl BitrateManager {
 mod tests {
     use super::*;
     use surfxr_session::DecoderLatencyLimiter;
+
+    #[test]
+    fn startup_budget_only_limits_the_initial_adaptive_target() {
+        let mut m = BitrateManager::new(1, 90.);
+        m.set_startup_budget(24);
+        assert_eq!(m.get_encoder_params(&adaptive()).unwrap().0.bitrate_bps, 24e6);
+        m.update_needed = true;
+        assert_eq!(m.get_encoder_params(&adaptive()).unwrap().0.bitrate_bps, 80e6);
+        m.set_startup_budget(24);
+        let mut cfg = adaptive();
+        cfg.mode = BitrateMode::ConstantMbps(64);
+        assert_eq!(m.get_encoder_params(&cfg).unwrap().0.bitrate_bps, 64e6);
+    }
 
     fn adaptive() -> BitrateConfig {
         BitrateConfig {

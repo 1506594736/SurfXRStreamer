@@ -1,4 +1,5 @@
 #include "unified.hpp"
+#include "surfxr/startup_probe.hpp"
 #include "microphone.hpp"
 #include "surfxr/surfxr_modes.hpp"
 #include "surfxr/surfxr_settings.hpp"
@@ -94,6 +95,26 @@ struct UnifiedTransport::State:std::enable_shared_from_this<State> {
             else{pollfd fd{control.fd(),POLLIN,0};::poll(&fd,1,2);}}
         auto body=std::move(pending.front());pending.pop_front();return body;
     }
+    unsigned startup_mbps=0;
+    void measure_downlink(){
+        unified::StartupProbe probe;
+        const auto until=Clock::now()+std::chrono::milliseconds(160);
+        // No reader thread yet. The old daemon sends nothing on this lane.
+        while(Clock::now()<until&&probe.count<probe.packets){
+            check();
+            pollfd fd{video.fd(),POLLIN,0};
+            if(::poll(&fd,1,4)<=0){
+                if(probe.count&&Clock::now()-probe.last>std::chrono::milliseconds(20))break;
+                continue;
+            }
+            if(!(fd.revents&POLLIN))break;
+            read_video(2048,32,0,[&](const std::uint8_t* data,std::size_t n){
+                if(n==probe.payload&&data[0]==0x53&&data[1]==0x58)probe.observe(Clock::now());
+            });
+        }
+        startup_mbps=probe.mbps();
+        if(startup_mbps)send(Kind::KeepAlive,0,Bytes{0x53,0x58,1,static_cast<std::uint8_t>(startup_mbps)});
+    }
     void start(){
         control_reader=std::thread([this]{
             try{auto& framer=control_framer;auto& pending=pending_control;auto last=Clock::now(),keepalive=last;
@@ -180,7 +201,7 @@ UnifiedTransport::UnifiedTransport(const SessionOptions& o,const SessionCallback
     s.video=Socket::bind(o.local_address,static_cast<unsigned>(video_port),false);s.video.connect_udp(o.host,static_cast<unsigned>(video_port));s.priority=Socket::bind(o.local_address,static_cast<unsigned>(priority_port),false,128*1024);s.priority.connect_udp(o.host,static_cast<unsigned>(priority_port));
     std::array<char,64> hostname{};require(::gethostname(hostname.data(),hostname.size()-1)==0,"surfxr_client_hostname_failed");for(auto& c:hostname)if(c&&!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='.'||c=='_'||c=='-'))c='-';
     auto rates=o.surfxr_refresh_rates;if(rates.empty())rates.push_back(float(o.initial_vr_framerate));
-    Writer negotiated;negotiated.blob(capabilities(o.host,1728,1728,{60},o.surfxr_version,false,true,false,false,"",true));
+    Writer negotiated;negotiated.blob(capabilities(o.host,1728,1728,{60},o.surfxr_version,false,true,false,false,"",true,false,false,true));
     negotiated.blob(capabilities(o.host,o.surfxr_view_width,o.surfxr_view_height,rates,o.surfxr_version,true,true,o.eye_gaze_available&&o.initial_foveated_streaming,true,hostname.data(),false,false,o.pose_time_available));
     if(s.flags&4){
         const auto protection=(s.flags&8)||o.surfxr_media_aes?unified::Protection::AesGcm:unified::Protection::Plain;
@@ -188,6 +209,7 @@ UnifiedTransport::UnifiedTransport(const SessionOptions& o,const SessionCallback
         negotiated.integer(1,1);negotiated.integer(static_cast<unsigned>(protection),1);
     }
     s.send(Kind::Hello,0,negotiated.bytes);
+    s.measure_downlink();
     s.start();
     if((s.flags&2)&&o.microphone_enabled&&callbacks.microphone_start&&callbacks.microphone_pcm&&callbacks.microphone_stop){
         s.microphone_connection.modern=true;s.microphone_connection.packet_size=1200;s.microphone_connection.cancelled=[&s]{return s.cancelled();};
@@ -199,6 +221,7 @@ UnifiedTransport::~UnifiedTransport(){close();}
 void UnifiedTransport::close(){state_->stop();state_->microphone_upload.reset();if(state_->control_reader.joinable())state_->control_reader.join();if(state_->media_reader.joinable())state_->media_reader.join();if(state_->settings)state_->settings->disconnected();state_->keyboard_ready.store(false);if(state_->keyboard_overlay){state_->keyboard_overlay->supported.store(false);state_->keyboard_overlay->clickable.store(false);state_->keyboard_overlay->publish({});}}
 std::string UnifiedTransport::report()const {
     require(state_->stopping.load(),"surfxr_unified_report_requires_join");return "{\"authenticated_connections\":1,\"mode_generations\":"+std::to_string(state_->generation.load())+",\"audio_bytes\":"+std::to_string(state_->audio_bytes.load())+
+        ",\"startup_mbps\":"+std::to_string(state_->startup_mbps)+
         ",\"media_aes\":"+(state_->in_video->protection()==unified::Protection::AesGcm?"true":"false")+
         ",\"microphone_upload\":{\"start_attempts\":"+std::to_string(state_->microphone_stats.start_attempts)+",\"capture_failures\":"+std::to_string(state_->microphone_stats.capture_failures)+",\"packets\":"+std::to_string(state_->microphone_stats.packets)+"}}";
 }

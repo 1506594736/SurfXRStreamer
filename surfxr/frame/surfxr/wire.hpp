@@ -12,7 +12,7 @@
 namespace surfxr::transport {
 std::uint64_t path_id(const std::string&);
 bool is_v21(const std::string& version);
-Bytes capabilities(const std::string& host,unsigned width,unsigned height,const std::vector<float>& rates,const std::string& version="20.14.1",bool split_streams=false,bool udp_only=false,bool gaze=false,bool frame_inputs=false,const std::string& client_hostname="",bool desktop=false,bool desktop_tracking=false,bool pose_time=false);
+Bytes capabilities(const std::string& host,unsigned width,unsigned height,const std::vector<float>& rates,const std::string& version="20.14.1",bool split_streams=false,bool udp_only=false,bool gaze=false,bool frame_inputs=false,const std::string& client_hostname="",bool desktop=false,bool desktop_tracking=false,bool pose_time=false,bool probe=false);
 Bytes gaze_feedback(const GazeSample*,std::uint64_t now,std::uint64_t epoch);
 Bytes control(std::uint32_t type,bool v21=false);
 Bytes tracking(const TrackingFrame&,std::uint64_t timestamp,bool controllers,bool v21=false,bool pose_time=false);

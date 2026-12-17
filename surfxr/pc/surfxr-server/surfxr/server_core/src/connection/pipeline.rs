@@ -147,8 +147,16 @@ pub(super) fn connection_pipeline(
             0.0
         },
     ));
-    *ctx.bitrate_manager.lock() =
-        BitrateManager::new(initial_settings.video.bitrate.history_size, fps);
+    let mut bitrate = BitrateManager::new(initial_settings.video.bitrate.history_size, fps);
+    if frame_daemon {
+        if let Some(budget) = serde_json::from_str::<serde_json::Value>(&streaming_caps.ext_str)
+            .ok().and_then(|caps| caps["frame_startup_budget_mbps"].as_u64())
+            .filter(|v| (5..=187).contains(v))
+        {
+            bitrate.set_startup_budget(budget);
+        }
+    }
+    *ctx.bitrate_manager.lock() = bitrate;
     *ctx.tracking_manager.write() =
         TrackingManager::new(initial_settings.connection.statistics_history_size);
 

@@ -1,3 +1,4 @@
+#include "surfxr/startup_probe.hpp"
 #include "unified.hpp"
 #include "surfxr/surfxr.hpp"
 #include "surfxr/surfxr_unified.hpp"
@@ -87,6 +88,27 @@ void unified_session_case(unsigned hello_flags,bool force_aes){
         capabilities.end();++negotiations;
         if(keyboard_enabled)send(unified::Kind::Keyboard,0,Bytes{2,1});
         const auto media_record=[&](unsigned generation,const Bytes& shard){Bytes record;media_cipher.seal(generation,shard.data(),shard.size(),record);return record;};
+        unified::StartupProbe sample;
+        const auto start_sample=Clock::now();
+        for(unsigned i=0;i<15;++i)sample.observe(start_sample+std::chrono::microseconds(500*i));
+        require(!sample.mbps(),"probe_sparse_sample");
+        sample.observe(start_sample+std::chrono::microseconds(7500));
+        require(sample.mbps()==18&&sample.budget(sample.mbps())==13,"probe_slow_link");
+        if(hello_flags==7){
+            Bytes packet(1152);packet[0]=0x53;packet[1]=0x58;
+            for(unsigned i=0;i<32;++i){
+                if(i%4==0)std::this_thread::sleep_for(std::chrono::milliseconds(2));
+                video.send(media_record(0,packet),false,{});
+            }
+            for(;;){
+                auto feedback=unified::parse(incoming.open(receive()));
+                require(feedback.kind==unified::Kind::KeepAlive&&feedback.generation==0,"probe_before_begin");
+                if(feedback.body.empty())continue;
+                const auto& b=feedback.body;
+                require(b.size()==4&&b[0]==0x53&&b[1]==0x58&&b[2]==1&&b[3]>0&&b[3]<=250,"probe_feedback");
+                break;
+            }
+        }
         Reassembler microphone(1200,true,192000,1u<<2);
         for(unsigned generation=1;generation<=12;++generation){
             const auto begin=next();require(begin.kind==unified::Kind::Begin&&begin.generation==generation&&begin.body==Bytes({static_cast<std::uint8_t>(generation%2?0:1)}),"unified_test_begin_without_handshake");++begins;

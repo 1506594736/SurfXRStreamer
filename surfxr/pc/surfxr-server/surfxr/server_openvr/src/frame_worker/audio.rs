@@ -110,6 +110,7 @@ pub extern "C" fn FrameDaemonCapabilities(
         }
         extension["frame_client_hostname"] = serde_json::json!(name);
         extension["frame_daemon"] = serde_json::json!(1);
+        extension["frame_startup_budget_mbps"] = metadata["frame_startup_budget_mbps"].clone();
         extension["frame_daemon_media_overhead"] = metadata["frame_daemon_media_overhead"].clone();
         let ip = unsafe { std::slice::from_raw_parts(ip, 4) };
         extension["frame_daemon_peer_ip"] =
