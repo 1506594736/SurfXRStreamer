@@ -79,9 +79,16 @@ int main(int argc,char** argv){
         if(gpu_test){
             std::vector<std::unique_ptr<Capture>> captures;std::vector<std::unique_ptr<Encoder>> encoders;
             for(auto monitor:capture_monitors(o.monitor)){captures.push_back(std::make_unique<Capture>(monitor,true));encoders.push_back(std::make_unique<Encoder>(*captures.back(),o.fps,o.bitrate));}
-            for(unsigned id=0;id<captures.size();++id){rotation_self_test(captures[id]->device(),captures[id]->context());require(!encoders[id]->configuration().empty(),"desktop_gpu_configuration");for(unsigned i=0;i<3;++i){auto encoded=encoders[id]->encode(*captures[id],i==0,i+1);require(!encoded.bytes.empty()&&(i!=0||encoded.idr),"desktop_gpu_encode_failed");}}
+            for(unsigned id=0;id<captures.size();++id){rotation_self_test(captures[id]->device(),captures[id]->context());require(!encoders[id]->configuration().empty(),"desktop_gpu_configuration");unsigned received=0;
+                for(unsigned i=0;i<7&&received<3;++i){
+                    auto encoded=encoders[id]->encode(*captures[id],i==0,i+1);
+                    if(encoded.bytes.empty())continue;
+                    require(encoded.timestamp==received+1&&(received!=0||encoded.idr),"desktop_gpu_encode_failed");
+                    ++received;
+                }
+                require(received==3,"desktop_gpu_output_starved");}
             const auto checked_outputs=captures.size();encoders.clear();captures.clear();desktop_color_self_test(o.monitor,color_output);
-            std::cout<<"D3D11 synthetic textures -> HEVC NVENC: "<<checked_outputs<<" simultaneous outputs, 3 frames each and decoder configurations passed. No desktop pixels, network or input injection.\n";return 0;
+            std::cout<<"D3D11 synthetic textures -> hardware HEVC: "<<checked_outputs<<" simultaneous outputs, 3 frames each and decoder configurations passed. No desktop pixels, network or input injection.\n";return 0;
         }
         if(!generate.empty()){
             require(!std::filesystem::exists(generate),"desktop_key_already_exists");PSECURITY_DESCRIPTOR security=nullptr;require(ConvertStringSecurityDescriptorToSecurityDescriptorW(L"D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;OW)",SDDL_REVISION_1,&security,nullptr),"desktop_key_acl_failed");SECURITY_ATTRIBUTES attributes{sizeof(attributes),security,FALSE};

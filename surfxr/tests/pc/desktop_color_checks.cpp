@@ -94,11 +94,14 @@ void desktop_color_self_test(unsigned monitor,const std::string& output_director
     capture.context()->UpdateSubresource(capture.texture(),0,nullptr,bgra.data(),width*4,0);
     Encoder encoder(capture,60,60);const auto configuration=encoder.configuration();
     std::vector<Bytes> packets;
-    for(unsigned frame=0;frame<4;++frame){
+    for(unsigned frame=0;frame<8&&packets.size()<4;++frame){
         auto encoded=encoder.encode(capture,frame==0||frame==2,frame+1);
-        require(!encoded.bytes.empty()&&((frame!=0&&frame!=2)||encoded.idr),"desktop_color_encoded_frame");
+        if(encoded.bytes.empty())continue;
+        require(encoded.timestamp==packets.size()+1,"desktop_color_source_timestamp");
+        require((packets.size()!=0&&packets.size()!=2)||encoded.idr,"desktop_color_encoded_frame");
         packets.push_back(std::move(encoded.bytes));
     }
+    require(packets.size()==4,"desktop_color_output_starved");
     if(!output_directory.empty()){
         std::filesystem::create_directories(output_directory);
         const auto path=std::filesystem::path(output_directory)/"desktop-bars.hevc";

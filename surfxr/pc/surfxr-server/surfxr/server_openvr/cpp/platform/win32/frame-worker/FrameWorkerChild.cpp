@@ -3,6 +3,9 @@
 #include "FrameWorkerStats.h"
 #include "FrameWorkerScheduling.h"
 #include "platform/win32/VideoEncoderNVENC.h"
+#include "platform/win32/VideoEncoderAMF.h"
+#include "platform/win32/VideoEncoderVPL.h"
+#include "platform/win32/FrameAdapter.h"
 #include "platform/win32/EncoderThreadScheduling.h"
 #include "surfxr_server/IDRScheduler.h"
 #include <algorithm>
@@ -52,12 +55,25 @@ int encode(frame_worker::Shared& shared, HANDLE wake) {
     if (!render->Initialize(g_settings.m_nAdapterIndex)) throw std::runtime_error("Frame worker D3D device unavailable");
     inherit_gpu_scheduling(shared, render->GetDevice());
     Mailbox mailbox(shared, render->GetDevice());
-    VideoEncoderNVENC encoder(render, shared.width, shared.height); encoder.Initialize();
+    std::shared_ptr<VideoEncoder> encoder;
+    switch (backend(render->GetDevice())) {
+    case Backend::Nvenc:
+        encoder = std::make_shared<VideoEncoderNVENC>(render, shared.width, shared.height);
+        break;
+    case Backend::Amf:
+        encoder = std::make_shared<VideoEncoderAMF>(render, shared.width, shared.height);
+        break;
+    case Backend::Vpl:
+        encoder = std::make_shared<VideoEncoderVPL>(render, shared.width, shared.height);
+        break;
+    default: throw std::runtime_error("Unsupported Frame worker GPU");
+    }
+    encoder->Initialize();
     const EncoderThreadScheduling scheduling;
     childControl = shared.control;
     InterlockedExchange(&shared.ready, 1);
     while (!load(shared.networkReady) && !load(shared.stop)) WaitForSingleObject(wake, 10);
-    if (load(shared.stop)) { encoder.Shutdown(); render->Shutdown(); return 0; }
+    if (load(shared.stop)) { encoder->Shutdown(); encoder.reset(); render->Shutdown(); return 0; }
     WSADATA wsa{};
     if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) throw std::runtime_error("Worker Winsock initialization failed");
     if(daemonSend){
@@ -82,7 +98,7 @@ int encode(frame_worker::Shared& shared, HANDLE wake) {
     IDRScheduler idr; idr.OnStreamStart(); Stats stats; SourceWait sourceWait;
     auto finish = [&] {
         if (held) { mailbox.finish(*held); held.reset(); }
-        encoder.Shutdown(); FrameWorkerNetworkStop(); render->Shutdown(); WSACleanup();
+        encoder->Shutdown(); encoder.reset(); FrameWorkerNetworkStop(); render->Shutdown(); WSACleanup();
     };
     try {
         while (!load(shared.stop)) {
@@ -106,7 +122,7 @@ int encode(frame_worker::Shared& shared, HANDLE wake) {
             const auto& source = shared.slots[*held];
             FrameWorkerBeginVideo(&source.metadata, source.timestamp, repeated);
             const auto started = now_us();
-            encoder.Transmit(mailbox.texture(*held), source.presentation, source.timestamp, idr.CheckIDRInsertion());
+            encoder->Transmit(mailbox.texture(*held), source.presentation, source.timestamp, idr.CheckIDRInsertion());
             lastEncode = started; stats.encoded(started, repeated, period);
         }
     } catch (...) { finish(); throw; }

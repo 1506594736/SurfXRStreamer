@@ -1,4 +1,5 @@
 #include "VideoEncoderVPL.h"
+#include <algorithm>
 #include "surfxr_server/Logger.h"
 #include "surfxr_server/Utils.h"
 #include "surfxr_server/bindings.h"
@@ -72,8 +73,14 @@ void VideoEncoderVPL::Transmit(
 
     auto dynParams = GetDynamicEncoderParams();
     if (dynParams.updated) {
-        m_vplEncodeParams.mfx.TargetKbps = dynParams.bitrate_bps / 1000;
-        MFXVideoENCODE_Reset(m_vplSession, &m_vplEncodeParams);
+        auto next = m_vplEncodeParams;
+        const auto factor = std::max<mfxU16>(1, next.mfx.BRCParamMultiplier);
+        next.mfx.TargetKbps = static_cast<mfxU16>(
+            std::clamp<uint64_t>(dynParams.bitrate_bps / (1000ull * factor), 1, 65535));
+        if (MFXVideoENCODE_Reset(m_vplSession, &next) >= 0)
+            m_vplEncodeParams = next;
+        else
+            VPL_WARN("Bitrate reset rejected, retaining previous parameters");
     }
 
     auto encSurface = VplImportTexture(pTexture);
@@ -184,7 +191,10 @@ void VideoEncoderVPL::InitVplEncode() {
     m_vplEncodeParams.mfx.CodecId = m_vplCodec;
     m_vplEncodeParams.mfx.CodecProfile = m_vplCodecProfile;
     m_vplEncodeParams.mfx.TargetUsage = m_vplQualityPreset;
-    m_vplEncodeParams.mfx.TargetKbps = m_bitrateInMBits * 1000;
+    // TargetKbps is 16-bit. Scale both initial and dynamic rates in the same units.
+    m_vplEncodeParams.mfx.BRCParamMultiplier = 16;
+    m_vplEncodeParams.mfx.TargetKbps = m_bitrateInMBits * 1000 / 16;
+    m_vplEncodeParams.mfx.GopRefDist = 1;
     m_vplEncodeParams.mfx.RateControlMethod = m_vplRateControlMode;
     m_vplEncodeParams.mfx.FrameInfo.FrameRateExtN = m_refreshRate;
     m_vplEncodeParams.mfx.FrameInfo.FrameRateExtD = 1;
@@ -214,14 +224,14 @@ void VideoEncoderVPL::InitVplEncode() {
 }
 
 mfxFrameSurface1* VideoEncoderVPL::VplImportTexture(ID3D11Texture2D* texture) {
-    m_pD3DRender->GetContext()->CopyResource(m_transferTex.p, texture);
+    m_pD3DRender->GetContext()->CopyResource(m_transferTex.Get(), texture);
 
     mfxSurfaceD3D11Tex2D extSurfD3D11 = {};
     extSurfD3D11.SurfaceInterface.Header.SurfaceType = MFX_SURFACE_TYPE_D3D11_TEX2D;
     extSurfD3D11.SurfaceInterface.Header.SurfaceFlags
         = MFX_SURFACE_FLAG_IMPORT_SHARED | MFX_SURFACE_FLAG_IMPORT_COPY;
     extSurfD3D11.SurfaceInterface.Header.StructSize = sizeof(mfxSurfaceD3D11Tex2D);
-    extSurfD3D11.texture2D = m_transferTex.p;
+    extSurfD3D11.texture2D = m_transferTex.Get();
 
     mfxFrameSurface1* encSurface = nullptr;
     VPL_VERIFY(m_vplMemoryInterface->ImportFrameSurface(

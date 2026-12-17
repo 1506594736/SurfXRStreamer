@@ -1,16 +1,7 @@
 #include "CEncoder.h"
 #include "EncoderThreadScheduling.h"
 
-namespace {
-bool supports_frame_process(ID3D11Device* device) {
-    Microsoft::WRL::ComPtr<IDXGIDevice> dxgi;
-    Microsoft::WRL::ComPtr<IDXGIAdapter> adapter;
-    DXGI_ADAPTER_DESC desc{};
-    return SUCCEEDED(device->QueryInterface(IID_PPV_ARGS(&dxgi)))
-        && SUCCEEDED(dxgi->GetAdapter(&adapter)) && SUCCEEDED(adapter->GetDesc(&desc))
-        && desc.VendorId == 0x10de;
-}
-}
+#include "FrameAdapter.h"
 
 CEncoder::CEncoder()
     : m_bExiting(false)
@@ -38,10 +29,13 @@ void CEncoder::Initialize(std::shared_ptr<CD3DRender> d3dRender) {
     const bool forceInProcess = GetEnvironmentVariableA("SURFXR_FRAME_PROCESS", processMode,
         sizeof(processMode)) == 1 && processMode[0] == '0';
     const bool daemon=FrameWorkerDaemonRequired();
-    if(daemon&&(!supports_frame_process(d3dRender->GetDevice())||Settings_Instance()->m_forceSwEncoding))
-        throw std::runtime_error("Unified Frame daemon requires the desktop's NVIDIA hardware encoder");
+    const auto backend = frame_worker::backend(d3dRender->GetDevice());
+    const bool worker = backend == frame_worker::Backend::Nvenc
+        || (daemon && backend != frame_worker::Backend::Unknown);
+    if(daemon&&(!worker||Settings_Instance()->m_forceSwEncoding))
+        throw std::runtime_error("Unified Frame requires NVIDIA, AMD or Intel hardware encoding. Use direct VR for software encoding.");
     if ((Settings_Instance()->m_frameGaze.enabled||daemon) && !Settings_Instance()->m_forceSwEncoding
-        && (!forceInProcess||daemon) && supports_frame_process(d3dRender->GetDevice())) {
+        && (!forceInProcess||daemon) && worker) {
         try {
             m_worker = std::make_unique<frame_worker::Parent>(d3dRender->GetDevice(),
                 m_FrameRender->GetTexture().Get());

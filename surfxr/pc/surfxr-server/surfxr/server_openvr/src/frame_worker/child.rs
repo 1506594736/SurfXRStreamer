@@ -12,6 +12,7 @@ use surfxr_server_core::{
 };
 use surfxr_sockets::{FrameVideoHeader, StreamSender};
 use std::{
+    collections::VecDeque,
     net::UdpSocket,
     os::windows::io::FromRawSocket,
     sync::{Arc, mpsc},
@@ -30,7 +31,7 @@ struct Child {
     worker: Mutex<Option<VideoSendWorker>>,
     haptics: Arc<Mutex<Option<FrameVideoHaptics>>>,
     hand_serials: Mutex<[[u64; 2]; 2]>,
-    source: Mutex<Option<Source>>,
+    sources: Mutex<VecDeque<Source>>,
     corrupted: Mutex<bool>,
     avoid_glitching: bool,
     capture_clock: Mutex<surfxr_server_core::video_clock::CaptureClock>,
@@ -101,7 +102,7 @@ fn start_network(sender:StreamSender<FrameVideoHeader>,config:FfiFrameWorkerTran
             worker: Mutex::new(Some(worker)),
             haptics,
             hand_serials: Mutex::new([[0; 2]; 2]),
-            source: Mutex::new(None),
+            sources: Mutex::new(VecDeque::with_capacity(4)),
             corrupted: Mutex::new(true),
             avoid_glitching: config.avoidGlitching != 0,
             capture_clock: Mutex::new(Default::default()),
@@ -128,7 +129,16 @@ extern "C" fn begin_video(source: *const FfiFrameWorkerSource, timestamp: u64, r
         return;
     };
     let source = unsafe { source.as_ref() }.filter(|source| source.valid == 1);
-    *context.source.lock() = source.map(|source| Source {
+    // AMF may return a previous input. Store metadata only, never mailbox textures.
+    let mut sources = context.sources.lock();
+    let Some(source) = source else {
+        sources.clear();
+        return;
+    };
+    if sources.len() == 4 {
+        sources.pop_front();
+    }
+    sources.push_back(Source {
         timestamp,
         image_timestamp_ns: context.image_timestamps.then(|| context.capture_clock.lock()
             .timestamp(source.captureTimestampNs, Duration::from_nanos(timestamp)))
@@ -173,6 +183,32 @@ extern "C" fn import_haptics(
         );
     }
 }
+// No B frames. Retire skipped inputs and take the oldest matching repeat.
+fn take_source(queue: &mut VecDeque<Source>, timestamp: u64) -> Option<Source> {
+    let index = queue.iter().position(|s| s.timestamp == timestamp)?;
+    queue.drain(..index);
+    queue.pop_front()
+}
+
+#[test]
+fn delayed_encoder_uses_original_crops_and_repeat_flag() {
+    let mut sources = VecDeque::new();
+    for (timestamp, repeated) in [(7, false), (7, true), (8, false)] {
+        sources.push_back(Source {
+            timestamp,
+            image_timestamp_ns: Some(timestamp),
+            views: [ViewParams::DUMMY; 2],
+            crops: [[timestamp as u32; 2]; 2],
+            repeated,
+        });
+    }
+    assert!(take_source(&mut sources, 5).is_none());
+    assert!(!take_source(&mut sources, 7).unwrap().repeated);
+    assert!(take_source(&mut sources, 7).unwrap().repeated);
+    assert_eq!(take_source(&mut sources, 8).unwrap().crops, [[8; 2]; 2]);
+    assert!(sources.is_empty());
+}
+
 pub(crate) fn send_video(timestamp: u64, bytes: *mut u8, size: i32, idr: bool) -> bool {
     if !is_child() {
         return false;
@@ -183,11 +219,9 @@ pub(crate) fn send_video(timestamp: u64, bytes: *mut u8, size: i32, idr: bool) -
     if bytes.is_null() || !(1..=8 * 1024 * 1024).contains(&size) {
         return true;
     }
-    let source = context.source.lock();
-    let Some(source) = source
-        .as_ref()
-        .filter(|source| source.timestamp == timestamp)
-    else {
+    let Some(source) = take_source(&mut context.sources.lock(), timestamp) else {
+        *context.corrupted.lock() = true;
+        unsafe { FrameWorkerChildRequestIDR() };
         return true;
     };
     let mut corrupted = context.corrupted.lock();

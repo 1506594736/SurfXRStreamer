@@ -4,8 +4,10 @@
 #include <dxgi1_5.h>
 #include "cursor.hpp"
 #include "rotation.hpp"
+#include <deque>
 extern "C" {
 #include <libavcodec/avcodec.h>
+#include <libswscale/swscale.h>
 #include <libavutil/hwcontext_d3d11va.h>
 }
 
@@ -42,6 +44,8 @@ private:
     AVFrame* frame_=nullptr;AVPacket* packet_=nullptr;std::int64_t pts_=0;
     Com<ID3D11Device> encode_device_;Com<ID3D11DeviceContext> encode_context_;
     Com<ID3D11Texture2D> staging_;
+    SwsContext* conversion_=nullptr;
+    std::deque<std::pair<std::int64_t,std::uint64_t>> pending_;
     void close()noexcept;
 };
 }

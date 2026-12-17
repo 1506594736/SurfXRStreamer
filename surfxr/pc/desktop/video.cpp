@@ -89,7 +89,7 @@ void video_worker(const Options& o,Control& control,Socket media,sockaddr_in pee
                 metrics.time(0,work);work=Clock::now();
                 const auto stamp=static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now().time_since_epoch()).count());
                 auto encoded=output.encoder->encode(*output.capture,output.idr,stamp);output.idr=false;
-                metrics.time(1,work);metrics.frame(id);batch.pictures[id]=std::move(encoded);
+                metrics.time(1,work);if(encoded.bytes.empty())continue;metrics.frame(id);batch.pictures[id]=std::move(encoded);
             }
             if(!recovered&&capture_mask){const auto work=Clock::now();if(!sender.submit(std::move(batch)))break;metrics.time(2,work);metrics.batch();}
             if(next<Clock::now()-period)next=Clock::now();deadline.wait(next);

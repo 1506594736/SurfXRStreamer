@@ -283,9 +283,12 @@ void VideoEncoderAMF::Transmit(
 void VideoEncoderAMF::Receive(AMFDataPtr data) {
     amf_pts current_time = amf_high_precision_clock();
     amf_pts start_time = 0;
-    uint64_t targetTimestampNs;
+    uint64_t targetTimestampNs = 0;
     data->GetProperty(START_TIME_PROPERTY, &start_time);
-    data->GetProperty(FRAME_INDEX_PROPERTY, &targetTimestampNs);
+    if (data->GetProperty(FRAME_INDEX_PROPERTY, &targetTimestampNs) != AMF_OK) {
+        RequestIDR();
+        return;
+    }
 
     amf::AMFBufferPtr buffer(data); // query for buffer interface
 

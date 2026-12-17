@@ -1,9 +1,9 @@
 option(SURFXR_ENABLE_SURFXR_DESKTOP "Build the optional Windows SURFXR desktop host" OFF)
 option(SURFXR_ENABLE_SURFXR_DAEMON "Build the companion SYSTEM desktop/VR daemon" OFF)
 if(WIN32 AND SURFXR_ENABLE_SURFXR_DESKTOP)
-  set(SURFXR_DESKTOP_FFMPEG_ROOT "" CACHE PATH "Existing FFmpeg development distribution with NVENC")
+  set(SURFXR_DESKTOP_FFMPEG_ROOT "" CACHE PATH "Existing FFmpeg development distribution with hardware HEVC")
   find_path(SURFXR_DESKTOP_FFMPEG_INCLUDE libavcodec/avcodec.h HINTS "${SURFXR_DESKTOP_FFMPEG_ROOT}/include" REQUIRED)
-  foreach(component avcodec avutil swresample)
+  foreach(component avcodec avutil swresample swscale)
     find_library(SURFXR_DESKTOP_${component} NAMES ${component} HINTS "${SURFXR_DESKTOP_FFMPEG_ROOT}/lib" REQUIRED)
   endforeach()
   add_library(surfxr-desktop-core STATIC
@@ -17,7 +17,7 @@ if(WIN32 AND SURFXR_ENABLE_SURFXR_DESKTOP)
   target_compile_definitions(surfxr-desktop-core PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN)
   target_compile_options(surfxr-desktop-core PUBLIC /W4 /utf-8)
   target_compile_options(surfxr-desktop-core PUBLIC "/external:I${SURFXR_DESKTOP_FFMPEG_INCLUDE}" /external:W0)
-  target_link_libraries(surfxr-desktop-core PUBLIC ${SURFXR_DESKTOP_avcodec} ${SURFXR_DESKTOP_avutil} ${SURFXR_DESKTOP_swresample}
+  target_link_libraries(surfxr-desktop-core PUBLIC ${SURFXR_DESKTOP_swscale} ${SURFXR_DESKTOP_avcodec} ${SURFXR_DESKTOP_avutil} ${SURFXR_DESKTOP_swresample}
     ws2_32 bcrypt d3d11 dxgi d3dcompiler user32 gdi32 advapi32 wtsapi32 userenv ole32 oleaut32 shell32 winmm)
   add_executable(surfxr-desktop pc/desktop/main.cpp pc/desktop/service.cpp pc/desktop/install.cpp tests/pc/media_lease_checks.cpp tests/pc/ime_capture_checks.cpp tests/pc/desktop_color_checks.cpp tests/pc/dashboard_watch_checks.cpp)
   target_link_libraries(surfxr-desktop PRIVATE surfxr-desktop-core)
