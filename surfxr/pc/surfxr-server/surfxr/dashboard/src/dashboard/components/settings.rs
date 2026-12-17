@@ -254,7 +254,7 @@ impl SettingsTab {
                     path_value_pairs.extend(self.logging.ui(ui, self.session_settings_json.as_mut().unwrap()));
                 }
                 if self.quick_page==0 {
-                    path_value_pairs.extend(self.auto_quality.ui(ui));
+                    path_value_pairs.extend(self.auto_quality.ui(ui, self.session_settings_json.as_ref().unwrap()));
                     ui.add(eframe::egui::Label::new(crate::i18n::tr("SurfXR syncs resolution, refresh rate and bitrate with the connected headset. The latest edit wins. Resolution or refresh changes are saved; restart SteamVR manually to apply.")).wrap());}
 
                 for (index, (title, presets)) in [

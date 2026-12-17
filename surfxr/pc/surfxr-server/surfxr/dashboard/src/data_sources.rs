@@ -41,15 +41,19 @@ fn get_local_session_source() -> ServerSessionManager {
 }
 
 pub fn clean_session() {
-    let mut session_manager = get_local_session_source();
+    prepare_session(&mut get_local_session_source());
+}
+
+fn prepare_session(session_manager: &mut ServerSessionManager) {
 
     session_manager.clean_client_list();
 
     if session_manager.session().server_version != *SURFXR_VERSION {
         let mut session_ref = session_manager.session_mut();
         session_ref.server_version = SURFXR_VERSION.clone();
-        session_ref.client_connections.clear();
-        session_ref.session_settings.extra.open_setup_wizard = true;
+        if session_ref.client_connections.is_empty() {
+            session_ref.session_settings.extra.open_setup_wizard = true;
+        }
         session_ref
             .session_settings
             .extra
@@ -422,4 +426,30 @@ impl Drop for DataSources {
         self.frame_start_thread.take().unwrap().join().ok();
         self.frame_desktop_thread.take().unwrap().join().ok();
     }
+}
+
+#[test]
+fn upgrade_keeps_only_paired_devices_and_their_manual_addresses() {
+    use surfxr_common::ConnectionState;
+    let mut manager = ServerSessionManager::new(None);
+    let ip = "192.0.2.42".parse().unwrap();
+    {
+        let mut session = manager.session_mut();
+        session.server_version = Version::new(0, 0, 1);
+        session.session_settings.extra.open_setup_wizard = false;
+        for (name, trusted) in [("paired", true), ("temporary", false)] {
+            session.client_connections.insert(name.into(), surfxr_session::ClientConnectionConfig {
+                display_name: "Frame".into(), trusted, manual_ips: [ip].into(),
+                current_ip: Some(ip), connection_state: ConnectionState::Connected,
+            });
+        }
+    }
+    prepare_session(&mut manager);
+    assert_eq!(manager.client_list().len(), 1);
+    let entry = &manager.client_list()["paired"];
+    assert!(entry.trusted && entry.manual_ips.contains(&ip));
+    assert!(entry.current_ip.is_none());
+    assert!(matches!(entry.connection_state, ConnectionState::Disconnected));
+    assert!(!manager.session().session_settings.extra.open_setup_wizard);
+    assert_eq!(manager.session().server_version, *SURFXR_VERSION);
 }

@@ -79,7 +79,11 @@ impl AutoQuality {
         let mbps = ((rate * factor).round() as u32).clamp(10, cap);
         Some(Plan { tier, hz, mbps })
     }
-    pub(super) fn ui(&mut self, ui: &mut eframe::egui::Ui) -> Vec<PathValuePair> {
+    pub(super) fn ui(
+        &mut self,
+        ui: &mut eframe::egui::Ui,
+        settings: &serde_json::Value,
+    ) -> Vec<PathValuePair> {
         let Some(plan) = self.plan(Instant::now()) else {
             ui.weak(tr(
                 "Auto quality needs recent VR frames. Start streaming and return here.",
@@ -95,16 +99,16 @@ impl AutoQuality {
             plan.hz,
             plan.mbps
         ));
-        ui.weak(tr("Based on rendering, encoding and estimated network time. Applies a fixed bitrate. Save your game before restarting SteamVR."));
+        ui.weak(tr("Apply to enable adaptive bitrate with this ceiling. A conflicting minimum will be disabled. Save your game before restarting SteamVR."));
         if ui.button(tr("Apply recommended quality")).clicked() {
             self.history.clear();
-            return plan.changes();
+            return plan.changes(settings);
         }
         vec![]
     }
 }
 impl Plan {
-    fn changes(&self) -> Vec<PathValuePair> {
+    fn changes(&self, settings: &serde_json::Value) -> Vec<PathValuePair> {
         let (w, h) = TIERS[self.tier];
         let mut values = vec![];
         let mut set = |field: &str, value| {
@@ -126,8 +130,26 @@ impl Plan {
             set(&format!("{field}.Absolute.height.content"), json!(h));
         }
         set("preferred_fps", json!(self.hz as f32));
-        set("bitrate.mode.variant", json!("ConstantMbps"));
-        set("bitrate.mode.ConstantMbps", json!(self.mbps));
+        set("bitrate.mode.variant", json!("Adaptive"));
+        set(
+            "bitrate.mode.Adaptive.max_throughput_mbps.enabled",
+            json!(true),
+        );
+        set(
+            "bitrate.mode.Adaptive.max_throughput_mbps.content",
+            json!(self.mbps),
+        );
+        let floor = &settings["video"]["bitrate"]["mode"]["Adaptive"]["min_throughput_mbps"];
+        if floor["enabled"] == true
+            && floor["content"]
+                .as_u64()
+                .is_some_and(|v| v >= u64::from(self.mbps))
+        {
+            set(
+                "bitrate.mode.Adaptive.min_throughput_mbps.enabled",
+                json!(false),
+            );
+        }
         values
     }
 }
@@ -160,7 +182,22 @@ mod tests {
             }
         );
         let mut server = surfxr_server_io::ServerSessionManager::new(None);
-        server.set_session_values(fast.changes()).unwrap();
+        {
+            let mut session = server.session_mut();
+            let mode = &mut session.session_settings.video.bitrate.mode;
+            mode.ConstantMbps = 55;
+            mode.Adaptive.min_throughput_mbps.enabled = true;
+            mode.Adaptive.min_throughput_mbps.content = 120;
+        }
+        let settings = json!(server.session().session_settings);
+        server.set_session_values(fast.changes(&settings)).unwrap();
+        let mode = &server.session().session_settings.video.bitrate.mode;
+        assert_eq!(mode.ConstantMbps, 55);
+        assert!(!mode.Adaptive.min_throughput_mbps.enabled);
+        assert!(matches!(
+            server.settings().video.bitrate.mode,
+            surfxr_session::BitrateMode::Adaptive { .. }
+        ));
         let snapshot = server.frame_snapshot(1);
         assert_eq!(
             (snapshot.quality, snapshot.fps, snapshot.bitrate),

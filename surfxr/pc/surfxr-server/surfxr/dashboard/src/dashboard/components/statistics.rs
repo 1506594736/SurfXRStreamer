@@ -19,7 +19,11 @@ fn draw_lines(painter: &Painter, points: Vec<Pos2>, color: Color32) {
     painter.add(Shape::line(points, Stroke::new(1.0, color)));
 }
 
+#[path = "diagnostics.rs"]
+mod diagnostics;
+
 pub struct StatisticsTab {
+    diagnostics: diagnostics::Diagnostics,
     history: VecDeque<GraphStatistics>,
     last_statistics_summary: Option<StatisticsSummary>,
 }
@@ -27,6 +31,7 @@ pub struct StatisticsTab {
 impl StatisticsTab {
     pub fn new() -> Self {
         Self {
+            diagnostics: Default::default(),
             history: vec![GraphStatistics::default(); GRAPH_HISTORY_SIZE]
                 .into_iter()
                 .collect(),
@@ -39,6 +44,7 @@ impl StatisticsTab {
     }
 
     pub fn update_graph_statistics(&mut self, statistics: GraphStatistics) {
+        self.diagnostics.observe(&statistics);
         self.history.pop_front();
         self.history.push_back(statistics);
     }
@@ -47,6 +53,7 @@ impl StatisticsTab {
         if let Some(stats) = &self.last_statistics_summary {
             ScrollArea::new([false, true]).show(ui, |ui| {
                 let available_width = ui.available_width();
+                self.diagnostics.ui(ui);
                 self.draw_latency_graph(ui, available_width);
                 self.draw_fps_graph(ui, available_width);
                 self.draw_bitrate_graph(ui, available_width);
