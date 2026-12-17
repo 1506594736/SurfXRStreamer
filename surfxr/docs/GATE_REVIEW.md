@@ -134,3 +134,11 @@ Blank destinations, malformed numeric IPv4 addresses, loopback, unspecified, mul
 Gaze keeps independent eyes and the original 100 ms freshness checks. Suppress movement below 1.5 source pixels per axis. Only two same-direction steps, with each interval in 1–30 ms and sample age at most 30 ms, can lead the current position. Limit lead to 8 ms and one eighth of the crop per axis. On reversal or tracking reset use the measured position. Peripheral taps are limited to the outer base-image bands and clamped per eye. This adds sampling work in those bands without another render pass.
 
 Installation suggests up to eight private or link-local IPv4 addresses for 60 seconds. Name resolution runs in a background task. Discovery can neither write trust nor start installation. Persist only the host, IPv4 and link after an authenticated installation receipt and session trust confirmation. Require the hostname and address to match a trusted session entry before offering reuse. A mismatch leaves manual entry and local discovery available.
+
+## 启动与恢复
+
+- 升级仅清除未信任的发现记录和瞬时连接状态。已有配对及手动地址沿用，防止用户重复授权。
+- 统一串流只在现有认证会话、客户端声明支持后探测一次，最多 288 KiB 载荷。接收窗口 160 ms，稀疏样本和迟到包不参与决策。测速只限制启动预算，避免将短时拥塞写入长期设置。
+- 硬解设备忙最多重建两次。自动模式下设备不可用时，单路最多 12 Mi 像素且仅限 H.264 或 8 位 HEVC。释放旧参考链并等待携带有效参数集的关键帧，避免错配姿态。损坏的参数集和尺寸错误仍按原策略拒绝。高分辨率下请降低档位后重连。
+- 编码回退只在发布配置前尝试。桌面校验真实驱动和参数头，统一 VR 的 NVIDIA 和 AMD 仅在 8 位 SDR 失败时重试一次。Intel VR 的强制 IDR 限制仍在。
+- 诊断仅使用两秒内至少 30 份样本，最新数据超过一秒则等待新数据。至少三分之一的样本超过预算才显示建议，避免单次尖峰触发误判。

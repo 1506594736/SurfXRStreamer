@@ -56,3 +56,13 @@ The client advertises `frame_desktop_keyboard: 1` alongside `frame_keyboard` in 
 In desktop mode, negotiated peers reuse generation-scoped Keyboard visibility `[0, visible]`. The server sends Keyboard body `[1, encoded_image...]` at the existing 10 Hz capture cadence, with one latest pending image and no FIFO of captures. `encoded_image` is the unchanged bounded candidate image/token codec (at most 65536 bytes); `[1]` clears the candidate. Images with stale generations are ignored, current images require negotiated desktop mode, and malformed images fail closed. The client clears its candidate on every mode generation. This uses the authenticated reliable control connection, so all-off desktop capture still allows candidate overlays.
 
 Candidate clicks keep the original type-11 version-2 body and token. Desktop clicks use that envelope directly, without the monitor-layout wrapper; ordinary mouse/key/release events keep their existing layout-aware route. The candidate owner intercepts only version-2 candidate bodies in desktop mode, validates token, freshness and target, and cannot consume ordinary desktop releases. VR candidate suffixes and private desktop module ABI v2 are unchanged. No configuration format or IPC acceptance serial changes.
+
+## Optional unified startup probe
+
+After authentication, Frame adds "frame_startup_probe":1 to the desktop capability JSON. Hello framing and flags stay unchanged. A supporting daemon sends up to 256 video datagrams once after media negotiation and before Begin. Each uses the negotiated media format, generation zero, the existing sequence space and a 1152-byte payload starting with 53 58 hex. The sender stops scheduling packets after 60 ms. Late generation-zero traffic is discarded by normal generation filtering.
+
+The client samples up to 160 ms and needs at least 16 packets spanning 1 ms. It returns a generation-zero authenticated KeepAlive body [0x53, 0x58, 1, Mbps] for estimates of 1–250 Mbps. Missing, stale, duplicate or invalid results have no effect. Legacy clients omit the capability. A legacy daemon ignores the extra JSON key and the viewer proceeds on timeout.
+
+For 15 seconds the daemon can use 75% of the estimate with a 5 Mbps floor. The desktop rate is capped per active monitor at startup. The internal frame_startup_budget_mbps field limits the first adaptive VR target subject to manual limits. Fixed VR rates bypass it. The sample includes scheduling, pacing and loss effects and cannot establish peak Wi-Fi capacity.
+
+The desktop decoder configuration continues to encode H.264/HEVC as 0/1 for mono and 1/2 in a layout. Each output publishes the selected codec and its actual headers before media.
