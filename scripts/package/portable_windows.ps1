@@ -88,18 +88,21 @@ $utf8 = New-Object System.Text.UTF8Encoding($false)
 [IO.File]::WriteAllText((Join-Path $folder 'README.txt'), @'
 SurfXR - Windows 10/11 x64 portable
 
-1. Extract the entire folder and open SurfXR Dashboard.exe.
-2. Install/update the headset with Install-SteamFrame.cmd. SSH/Python are bundled.
-   This installs SurfXR on the headset for the SurfXR PC server.
-   Trust the Frame device in SurfXR Dashboard.
-3. Steam and SteamVR must already be installed. GPU drivers are supplied by your GPU vendor.
-4. In Dashboard > Desktop, install/start the streaming service when needed (administrator prompt).
+1. Extract the entire folder. Open SurfXR Dashboard.exe and select Installation.
+2. Add firewall rules once. For desktop streaming, install and start the service.
+   For PC VR, install Steam and SteamVR and register the SurfXR driver.
+3. Enable developer mode and SSH on Steam Frame. Enter its IP in Installation.
+   Select LAN or 6 GHz direct link. Click Install or update and pair.
+   Verify the device and sign in when prompted. The Frame client is included.
+4. Keep Dashboard open. On Frame, launch SurfXR, select this PC and start
+   Desktop or SteamVR. Advanced options include a local installation preview.
+   Manual fallback: Install-SteamFrame.cmd, then trust your Frame in Devices.
 
 Microphone: Steam Streaming Microphone is the default Windows route. Choose it as the
 input in your game or voice app. Settings > Advanced > Audio contains device selection
 and Disable; no separate Virtual Audio Cable installation is needed for the Steam route.
 
-Quick setup resolution uses SurfXR per-eye tiers; default is Godlike, 3072 x 3264 per eye.
+Quick setup > Picture & performance offers quality recommendations during VR streaming.
 Devices > New Wireless Devices > One-time pairing trusts one new device, then turns off once it connects.
 It is off on each Dashboard launch; paired devices remain in the trusted device list.
 Choose English or Simplified Chinese in the sidebar or first-run setup wizard.
