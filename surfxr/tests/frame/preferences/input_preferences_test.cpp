@@ -15,7 +15,7 @@ int main(){
     require(apply_input_preference_change(preferences,{InputPreferenceId::VrControllersEnabled,0}));
     require(!preferences.vr_controllers_enabled);
     for(const auto change:{InputPreferenceChange{InputPreferenceId::VrControllersEnabled,-1},
-                           {InputPreferenceId::VrControllersEnabled,2},{static_cast<InputPreferenceId>(16),0}})
+                           {InputPreferenceId::VrControllersEnabled,2},{static_cast<InputPreferenceId>(kInputPreferenceCount),0}})
         require(!apply_input_preference_change(preferences,change)&&!preferences.vr_controllers_enabled);
     require(!preferences.performance_overlay);
     require(apply_input_preference_change(preferences,{InputPreferenceId::PerformanceOverlay,1})&&preferences.performance_overlay&&!preferences.vr_controllers_enabled);
@@ -53,6 +53,9 @@ int main(){
         require(!apply_input_preference_change(preferences,{id,spec->minimum-1})&&preferences==saved);
         require(!apply_input_preference_change(preferences,{id,spec->maximum+1})&&preferences==saved);
     }
+    InputPreferences opted;
+    require(preferences.clipboard_sync&&parse_input_preferences(encode_input_preferences(preferences),opted)&&opted==preferences);
+    preferences.clipboard_sync=false;
     preferences.mini_hud_x=23;preferences.mini_hud_y=67;preferences.mini_hud_scale=135;
     const auto encoded=encode_input_preferences(preferences);InputPreferences parsed;
     require(encoded.find("SURFXR_FRAME_INPUT_PREFERENCES 9\n")==0&&encoded.size()<=1024);

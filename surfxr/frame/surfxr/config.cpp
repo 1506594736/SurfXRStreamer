@@ -47,7 +47,7 @@ Bytes capabilities(const std::string& host,unsigned width,unsigned height,const 
         if(frame_inputs)ext.insert(ext.size()-1,std::string(ext.size()>2?",":"")+"\"frame_controller_inputs\":1,\"frame_controller_skeletons\":1,\"frame_controller_state\":1");
         if(frame_inputs||desktop_tracking)ext.insert(ext.size()-1,std::string(ext.size()>2?",":"")+"\"frame_boundary_sync\":1");
         if(desktop)ext.insert(ext.size()-1,std::string(ext.size()>2?",":"")+"\"frame_desktop\":1,\"frame_desktop_input\":1,\"frame_desktop_multimonitor\":1,\"frame_keyboard\":1,\"frame_candidate_click\":1,\"frame_desktop_keyboard\":1");
-        if(desktop&&probe)ext.insert(ext.size()-1,",\"frame_startup_probe\":1");
+        if(desktop&&probe)ext.insert(ext.size()-1,",\"frame_startup_probe\":1,\"frame_clipboard\":1");
         if(desktop_tracking)ext.insert(ext.size()-1,std::string(ext.size()>2?",":"")+"\"frame_desktop_tracking\":1,\"frame_desktop_optics\":1");
         if(!client_hostname.empty()){
             require(client_hostname.size()<=63&&client_hostname.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")==std::string::npos,"surfxr_invalid_client_hostname");

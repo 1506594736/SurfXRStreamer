@@ -37,6 +37,6 @@ private:
     Bytes pending_send_;std::size_t send_offset_=0;
 };
 void authenticate(Control&,const Key&,Key& server,Key& client);
-bool verify_capabilities(const Bytes&,bool* keyboard=nullptr,bool* candidate_click=nullptr,bool* desktop_keyboard=nullptr,bool* probe=nullptr);
+bool verify_capabilities(const Bytes&,bool* keyboard=nullptr,bool* candidate_click=nullptr,bool* desktop_keyboard=nullptr,bool* probe=nullptr,bool* clipboard=nullptr);
 void answer_discovery(Socket&,const Options&);
 }

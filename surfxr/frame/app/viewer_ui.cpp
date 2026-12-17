@@ -14,6 +14,7 @@ bool ViewerUi::apply_input_preference(surfxr::InputPreferenceChange change){
         const bool accepted=surfxr::apply_input_preference_change(input_preferences,change);
         if(accepted){
             controllers_enabled.store(input_preferences.vr_controllers_enabled,std::memory_order_relaxed);
+            if(opts.session.clipboard_sync)opts.session.clipboard_sync->store(input_preferences.clipboard_sync);
             battery_monitor.set_sync_raw_battery(input_preferences.sync_raw_battery);
             input_preferences_store.submit(input_preferences);
         }
@@ -153,6 +154,7 @@ surfxr::XrUiCallbacks ViewerUi::callbacks(){
             metrics.gaze_debug_overlay=input_preferences.gaze_debug_overlay;
             metrics.boundary_sync_enabled=input_preferences.boundary_sync_enabled;
             metrics.sync_raw_battery=input_preferences.sync_raw_battery;
+            metrics.clipboard_sync=input_preferences.clipboard_sync;
             metrics.transition_hud_enabled=input_preferences.transition_hud_enabled;
             metrics.mini_hud_enabled=input_preferences.mini_hud_enabled;
             metrics.mini_hud_fps=input_preferences.mini_hud_fps;

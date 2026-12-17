@@ -16,7 +16,7 @@ struct Window {
   guint timer = 0;
   std::string signature;
   Json choices = Json::array(), interfaces = Json::array();
-  std::array<Preference,25> preferences{{
+  std::array<Preference,26> preferences{{
     {"VR quality (-1 Potato to 7 Unstoppable)","vr_quality",0,-1,7,1}, {"VR FPS","vr_fps",0,24,144,1}, {"VR bitrate (Mbps)","vr_bitrate_mbps",0,5,1000,10},
     {"Dynamic Foveated Streaming","foveated_streaming",0,0,1,1}, {"Desktop mip filter","desktop_filter",1,0,1,1}, {"VR upscaling","vr_upscaling",1,0,1,1},
     {"VR timewarp (SURFXR)","vr_timewarp",1,0,1,1},
@@ -25,6 +25,7 @@ struct Window {
     {"Gaze debug center","gaze_debug_overlay",2,0,1,1},
     {"Sync safety boundary to PC","boundary_sync_enabled",2,0,1,1},
     {"Sync raw headset battery to PC","sync_raw_battery",2,0,1,1},
+    {"Sync clipboard text","clipboard_sync",2,0,1,1},
     {"Switching HUD","transition_hud_enabled",2,0,1,1},
     {"Mini HUD","mini_hud_enabled",2,0,1,1}, {"Mini HUD: FPS","mini_hud_fps",2,0,1,1},
     {"Mini HUD: latency","mini_hud_latency",2,0,1,1}, {"Mini HUD: frame time","mini_hud_frame_time",2,0,1,1},

@@ -56,7 +56,10 @@ public:
                 prefer_pc_mouse_.store(dashboard_pointer_policy(ticket_,peer_,prefer_pc_mouse_.load()));
                 Bytes request;{std::lock_guard<std::mutex> lock(settings_mutex_);request.swap(settings_request_);}
                 if(!request.empty()){const auto reply=dashboard_settings(ticket_,peer_,request);if(!reply.empty())control_.send(unified::record(Kind::Settings,0,reply));}
-                for(unsigned i=0;i<25&&!stopped();++i)Sleep(20);
+                for(unsigned i=0;i<25&&!stopped();++i){
+                    if(i%12==0&&i<24)sync_clipboard(status==0);
+                    Sleep(20);
+                }
             }}catch(const std::exception& error){report_failure(error,"daemon_policy_failed");closing_.store(true);}
             catch(...){report_event("daemon_policy_failed");closing_.store(true);}
         });
@@ -81,7 +84,7 @@ public:
                         require(ticket_.media_modes&&r.remaining()==2&&r.integer(1)==1,"daemon_media_negotiation_invalid");const auto mode=r.integer(1);
                         require(mode<=1&&(!audio_->media_aes()||mode==1),"daemon_media_negotiation_invalid");protection=static_cast<unified::Protection>(mode);
                     }
-                    r.end();verify_capabilities(desktop_caps_,&keyboard_capable_,&candidate_click_,&desktop_keyboard_,&probe_enabled_);
+                    r.end();verify_capabilities(desktop_caps_,&keyboard_capable_,&candidate_click_,&desktop_keyboard_,&probe_enabled_,&clipboard_capable_);
                     keyboard_capable_=keyboard_capable_&&ticket_.input;
                     desktop_keyboard_=desktop_keyboard_&&keyboard_capable_;
                     if(keyboard_capable_){Bytes capabilities{static_cast<std::uint8_t>(candidate_click_&&runtime_.candidate_update?2:1)};
@@ -115,6 +118,8 @@ public:
                     if(desktop){backend->desktop(runtime_.desktop,ticket_.fps,ticket_.bitrate,ticket_.input,[this](unsigned count){const auto updated=dashboard_monitors(ticket_,peer_,count);if(updated)monitor_count_.store(updated);return updated?updated:count?0:monitor_count_.load();},[this]{return worker_.idle();},[this]{return prefer_pc_mouse_.load();});}
                     else {if(keyboard_capable_)keyboard_=std::make_unique<Keyboard>(runtime_.candidate_update,candidate_click_);backend->vr(capabilities(vr_caps_),worker_);}
                     mode_.store(desktop?1:2);
+                    if(desktop&&clipboard_capable_&&ticket_.input)
+                        control_.send(unified::record(Kind::Clipboard,record.generation,Bytes{0}));
                 }else if(record.kind==Kind::End){if(record.generation==generation_.load()){
                     mode_.store(0);
                     keyboard_.reset();auto phase=Clock::now();if(tracker_){tracker_->stop();tracker_.reset();}report_duration("daemon_end_tracker_stop_ms",phase);
@@ -127,6 +132,19 @@ public:
                         tracker_=std::make_shared<Backend>(false,record.generation,[this,generation=record.generation](const Bytes& bytes){if(generation==generation_.load()&&!stopped())control_.send(unified::record(Kind::Tracking,generation,bytes));return true;},[](const std::uint8_t*,std::size_t){return true;});tracker_->tracking(caps);
                     }catch(...){tracker_.reset();control_.send(unified::record(Kind::Tracking,record.generation,reserved(5,"frame_session_stopped")));}
                 }else if(record.kind==Kind::Tracking&&record.generation==generation_.load()){if(tracker_)require(tracker_->push(record.body),"daemon_tracking_queue_full");}
+                else if(record.kind==Kind::Clipboard){
+                    if(clipboard_capable_&&ticket_.input&&mode_.load()==1&&record.generation==generation_.load()
+                       &&!record.body.empty()&&record.body.size()<=16385){
+                        std::lock_guard<std::mutex> lock(clip_mutex_);
+                        const auto op=record.body[0];
+                        if(op<=1&&record.body.size()==1){
+                            clip_requested_=op?record.generation:0;
+                            clip_granted_=0;clip_pending_.clear();
+                        }else if(op==2&&record.body.size()>1&&clip_granted_==record.generation&&clip_requested_==record.generation){
+                            clip_pending_.assign(record.body.begin()+1,record.body.end());
+                        }
+                    }
+                }
                 else if(record.kind==Kind::Keyboard&&record.generation==generation_.load()){
                     require(keyboard_capable_&&record.body.size()==2&&record.body[0]==0&&record.body[1]<=1,"daemon_keyboard_state");
                     if(keyboard_)keyboard_->visible(record.body[1]!=0);
@@ -146,6 +164,35 @@ public:
 private:
     std::unique_ptr<Keyboard> keyboard_;bool keyboard_capable_=false,candidate_click_=false,desktop_keyboard_=false;
     std::mutex candidate_mutex_;std::optional<std::pair<unsigned,Bytes>> candidate_pending_;
+    bool clipboard_capable_=false;
+    std::mutex clip_mutex_;
+    unsigned clip_requested_=0,clip_granted_=0;
+    Bytes clip_pending_;
+    void sync_clipboard(bool healthy){
+        const unsigned gen=generation_.load();
+        Bytes input,output;
+        {
+            std::lock_guard<std::mutex> lock(clip_mutex_);
+            if(!gen||mode_.load()!=1||clip_requested_!=gen){
+                clip_pending_.clear();clip_granted_=0;return;
+            }
+            input.swap(clip_pending_);
+        }
+        // Broker checks current permission, peer and lease on every exchange.
+        const bool allowed=healthy&&dashboard_clipboard(ticket_,peer_,gen,input,output);
+        bool changed=false;
+        {
+            std::lock_guard<std::mutex> lock(clip_mutex_);
+            if(stopped()||gen!=generation_.load()||mode_.load()!=1||clip_requested_!=gen)return;
+            changed=allowed!=(clip_granted_==gen);
+            clip_granted_=allowed?gen:0;
+        }
+        if(changed)control_.send(unified::record(Kind::Clipboard,gen,Bytes{static_cast<std::uint8_t>(allowed?1:3)}));
+        if(allowed&&!changed&&!output.empty()){
+            output.insert(output.begin(),2);
+            control_.send(unified::record(Kind::Clipboard,gen,output));
+        }
+    }
     bool probe_enabled_=false;
     unsigned startup_budget_=0;
     Clock::time_point probed_at_{};

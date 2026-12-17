@@ -74,6 +74,7 @@ struct SessionOptions {
     std::shared_ptr<transport::SettingsSync> surfxr_settings;
     std::shared_ptr<transport::UnifiedTransport> surfxr_unified;
     std::shared_ptr<KeyboardOverlay> keyboard_overlay=std::make_shared<KeyboardOverlay>();
+    std::shared_ptr<std::atomic_bool> clipboard_sync;
     bool surfxr_media_aes=false; // Explicit override for negotiated unified UDP media; control remains authenticated/encrypted.
     bool surfxr_dashboard_desktop=false;
     unsigned surfxr_dashboard_port=ports::dashboard; // Internal fixture override; no launcher/CLI surface.

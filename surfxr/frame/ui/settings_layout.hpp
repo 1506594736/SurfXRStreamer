@@ -11,9 +11,10 @@ inline constexpr std::array<const char*,4> tab_names{"STREAM","IMAGE","DEVICES",
 inline constexpr float diagnostics_tab_y=.68f,diagnostics_tab_step=.245f,diagnostics_tab_width=.225f,diagnostics_tab_height=.085f;
 inline constexpr std::array<const char*,4> diagnostics_tab_names{"OVERLAYS","HUD CONTENT","HUD LAYOUT","HUD GAZE"};
 struct PreferenceRow { UiSettingsPage page;InputPreferenceId id;float x,y;const char* label;const char* note;UiDiagnosticsPage diagnostics=UiDiagnosticsPage::Overlays; };
-inline constexpr std::array<PreferenceRow,16> preference_rows{{
+inline constexpr std::array<PreferenceRow,17> preference_rows{{
   {UiSettingsPage::Devices,InputPreferenceId::VrControllersEnabled,.025f,.20f,"VR CONTROLLERS","FORWARD CONTROLLER INPUT TO PC"},
   {UiSettingsPage::Devices,InputPreferenceId::BoundarySyncEnabled,.515f,.20f,"SAFETY BOUNDARY","SYNC FRAME BOUNDARY TO PC"},
+  {UiSettingsPage::Devices,InputPreferenceId::ClipboardSync,.515f,.65f,"SYNC CLIPBOARD TEXT","DESKTOP ONLY / ALSO ENABLE ON PC"},
   {UiSettingsPage::Devices,InputPreferenceId::SyncRawBattery,.515f,.35f,"BATTERY SOURCE","BATTERY LEVEL REPORTED TO PC"},
   {UiSettingsPage::Diagnostics,InputPreferenceId::PerformanceOverlay,.025f,.20f,"PERFORMANCE HUD","SHOW FRAME TIMING IN VR"},
   {UiSettingsPage::Diagnostics,InputPreferenceId::GazeDebugOverlay,.515f,.20f,"GAZE DEBUG","SHOW THE GAZE CENTER IN EACH EYE"},

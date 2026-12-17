@@ -3,7 +3,7 @@ use super::*;
 pub(super) fn make() -> ExtraConfigDefault {
 ExtraConfigDefault {
             frame_desktop: FrameDesktopConfigDefault {
-                enabled: true, allow_input: true, allow_audio: true,
+                enabled: true, allow_input: true, allow_audio: true, clipboard_sync: false,
                 keep_steamvr_tracking: true,
                 media_encryption: false,
                 require_system_service: false, framerate: 60, bitrate_mbps: 60, monitor_count: 1,

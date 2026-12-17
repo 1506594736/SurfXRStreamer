@@ -70,6 +70,12 @@ pub(super) fn update(id: [u8; 32], ticket: &Ticket, flags: u8) {
     let entry = sessions.entries.entry(id).or_insert_with(|| Entry { status: status.clone(), watch: None });
     if !entry.status.disconnecting { entry.status = status; }
 }
+pub(super) fn active_desktop(id: &[u8; 32]) -> bool {
+    let sessions = SESSIONS.lock().unwrap();
+    !sessions.closing && sessions.entries.get(id).is_some_and(|entry|
+        !entry.status.disconnecting && entry.status.mode == "Desktop streaming" &&
+        entry.watch.is_some() && entry.alive())
+}
 pub(super) fn watch(id: &[u8; 32], stream: &TcpStream) -> Option<()> {
     let mut sessions = SESSIONS.lock().unwrap();
     if sessions.closing { return None; }

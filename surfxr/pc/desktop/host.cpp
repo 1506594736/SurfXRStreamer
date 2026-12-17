@@ -45,7 +45,7 @@ void session(Options o,Socket accepted,sockaddr_in peer,Key root,const std::atom
     BOOL nodelay=TRUE;setsockopt(accepted.value,IPPROTO_TCP,TCP_NODELAY,reinterpret_cast<const char*>(&nodelay),sizeof(nodelay));
     Control control(std::move(accepted));std::optional<Ticket> ticket;
     if(o.dashboard_managed){ticket=consume_ticket(control,peer);root=ticket->key;o.fps=ticket->fps;o.bitrate=ticket->bitrate;}
-    Key server{},client{};authenticate(control,root,server,client);const bool multi=verify_capabilities(control.receive(),nullptr,nullptr,nullptr,nullptr);
+    Key server{},client{};authenticate(control,root,server,client);const bool multi=verify_capabilities(control.receive());
     MediaLease media_lease; // Released only after all capture/encoder/sender owners join.
     auto media=Socket::bind(o.bind,o.port+1,false);peer.sin_port=htons(static_cast<u_short>(o.port+1));
     DWORD send_timeout=100;setsockopt(media.value,SOL_SOCKET,SO_SNDTIMEO,reinterpret_cast<const char*>(&send_timeout),sizeof(send_timeout));

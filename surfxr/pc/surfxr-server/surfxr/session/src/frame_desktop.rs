@@ -8,6 +8,9 @@ pub struct FrameDesktopConfig {
     ))]
     pub enabled: bool,
     pub allow_input: bool,
+    #[schema(strings(display_name = "Sync clipboard text",
+        help = "Share newly copied text in both directions during desktop streaming. Enable clipboard on Frame too. Requires keyboard and mouse input. Copied passwords can also be shared."))]
+    pub clipboard_sync: bool,
     pub allow_audio: bool,
     #[schema(strings(display_name = "Encrypt unified streaming media",
         help = "Use AES-GCM for unified desktop/VR video, audio and tracking packets. Disabled by default. Applies on the next unified connection; authentication and reliable control stay encrypted. Plain media has no confidentiality or cryptographic integrity."))]
@@ -40,12 +43,14 @@ mod tests {
         let desktop = saved["session_settings"]["extra"]["frame_desktop"]
             .as_object_mut()
             .unwrap();
+        desktop.remove("clipboard_sync");
         desktop.remove("monitor_count");
         desktop.remove("keep_steamvr_tracking");
         desktop.remove("media_encryption");
         desktop.insert("framerate".into(), serde_json::json!(90));
         let mut session = crate::SessionConfig::default();
         session.merge_from_json(&saved).unwrap();
+        assert!(!session.to_settings().extra.frame_desktop.clipboard_sync);
         assert_eq!(session.to_settings().extra.frame_desktop.monitor_count, 1);
         assert!(session.to_settings().extra.frame_desktop.keep_steamvr_tracking);
         assert!(!session.to_settings().extra.frame_desktop.media_encryption);

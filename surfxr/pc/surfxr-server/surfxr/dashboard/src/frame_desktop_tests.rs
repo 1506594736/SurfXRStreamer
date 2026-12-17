@@ -125,6 +125,12 @@
         let mut sync=request.clone();sync[8]=10;sync.extend([0;25]);
         assert_eq!(exchange(&sync,&mut tickets,false,&mut settings),vec![2]);
         tickets.get_mut(&id).unwrap().unified=true;
+        let mut clipboard=request.clone();clipboard[8]=12;clipboard.push(0);
+        assert_eq!(exchange(&clipboard,&mut tickets,true,&mut settings),vec![2]);
+        settings.extra.frame_desktop.clipboard_sync=true;
+        assert_eq!(exchange(&clipboard,&mut tickets,false,&mut settings),vec![2]);
+        assert_eq!(exchange(&clipboard,&mut tickets,true,&mut settings),vec![2]);
+        settings.extra.frame_desktop.clipboard_sync=false;
         let response=exchange(&sync,&mut tickets,true,&mut settings);
         assert_eq!(&response[..5],&[0,40,0,0,0]);assert_eq!(&response[5..],&[7;40]);
         tickets.get_mut(&id).unwrap().consumed=false;

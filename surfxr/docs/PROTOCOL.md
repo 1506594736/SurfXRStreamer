@@ -66,3 +66,9 @@ The client samples up to 160 ms and needs at least 16 packets spanning 1 ms. It 
 For 15 seconds the daemon can use 75% of the estimate with a 5 Mbps floor. Desktop always uses the configured per-monitor rate. The internal frame_startup_budget_mbps field limits the first adaptive VR target subject to manual limits. Fixed VR rates bypass it. The sample includes scheduling, pacing and loss effects and cannot establish peak Wi-Fi capacity.
 
 The desktop decoder configuration continues to encode H.264/HEVC as 0/1 for mono and 1/2 in a layout. Each output publishes the selected codec and its actual headers before media.
+
+## Optional clipboard v1
+
+A unified client advertises frame_clipboard=1 inside the desktop extension. Only peers advertising it can receive encrypted reliable kind 10 on an input-enabled desktop generation. The server offers [0]. Frame requests [1] only with local consent and sends [0] to stop. The server grants [1] after a successful broker check and suspends with [3] on loss of permission. Both directions send [2, UTF-8 bytes] only after the grant. No terminator, embedded NUL, empty text, files, or payloads over 16384 text bytes. A new generation requires a fresh negotiation. Older peers do not exchange clipboard records.
+
+Local Dashboard request 12 uses the existing loopback ticket, address and active desktop flags followed by a little-endian generation (u32), length (u16) and optional text. Success returns 0, length (u32) and optional text. It cannot renew a lease. The broker checks the watched session and trust, input and clipboard permissions. Only the interactive user process accesses the Windows clipboard. Headset preference ID 16 appends CLIPBOARD_SYNC to the previous sixteen fields in version 10. Disabled settings still serialize as version 9. Earlier formats default to off.

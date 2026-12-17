@@ -59,11 +59,12 @@ bool Control::flush_send(){
     }
     pending_send_.clear();send_offset_=0;return true;
 }
-bool verify_capabilities(const Bytes& b,bool* keyboard,bool* candidate_click,bool* desktop_keyboard,bool* probe){
+bool verify_capabilities(const Bytes& b,bool* keyboard,bool* candidate_click,bool* desktop_keyboard,bool* probe,bool* clipboard){
     Reader r(b,true);require(r.integer(4)==0,"desktop_client_connection_result");r.integer(8);r.string(128);require(r.integer(4)==0,"desktop_ipv4_required");r.skip(4);require(r.boolean(),"desktop_streaming_capability_required");
     for(unsigned i=0;i<4;++i)r.integer(4);const auto rates=r.integer(8);require(rates>0&&rates<=16,"desktop_refresh_capability");for(unsigned i=0;i<rates;++i)r.real();r.integer(4);
     for(unsigned i=0;i<5;++i)r.boolean();r.real();r.boolean();const auto extension=r.string(4096);r.end();
     require(extension.find("\"frame_desktop\":1")!=std::string::npos&&extension.find("\"frame_desktop_input\":1")!=std::string::npos,"desktop_extension_required");
+    if(clipboard)*clipboard=extension.find("\"frame_clipboard\":1")!=std::string::npos;
     if(probe)*probe=extension.find("\"frame_startup_probe\":1")!=std::string::npos;
     if(desktop_keyboard)*desktop_keyboard=extension.find("\"frame_desktop_keyboard\":1")!=std::string::npos;
     if(keyboard)*keyboard=extension.find("\"frame_keyboard\":1")!=std::string::npos;

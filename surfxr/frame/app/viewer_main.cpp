@@ -116,6 +116,7 @@ int main(int argc,char** argv){
         surfxr::InputPreferences input_preferences;
         result.input_preferences_load=surfxr::input_preferences_store_status_name(surfxr::load_input_preferences(opts.input_preferences_path,input_preferences));
         surfxr::InputPreferencesStore input_preferences_store(opts.input_preferences_path);
+        opts.session.clipboard_sync=std::make_shared<std::atomic_bool>(input_preferences.clipboard_sync);
         std::atomic_bool controllers_enabled{input_preferences.vr_controllers_enabled};
         surfxr::BatteryMonitor battery_monitor;
         battery_monitor.set_sync_raw_battery(input_preferences.sync_raw_battery);

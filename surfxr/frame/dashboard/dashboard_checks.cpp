@@ -197,7 +197,7 @@ void self_test() {
   layout.input_preferences.mini_hud_scale=50;require(!enabled(layout,12)&&enabled(layout,13));
   auto gaze_controls=activate("",layout,39);require(gaze_controls.diagnostics_page==DiagnosticsPage::Gaze&&enabled(gaze_controls,9)&&enabled(gaze_controls,10));
   require(input_preference_payload(12,85).find("\"value\":85")!=std::string::npos&&input_preference_payload(14,125).find("mini_hud_scale")!=std::string::npos);
-  for(unsigned invalid:{16u,256u,268u}){bool rejected=false;
+  for(unsigned invalid:{17u,256u,268u}){bool rejected=false;
     try{input_preference_payload(invalid,1);}catch(const std::runtime_error&){rejected=true;}require(rejected);}
   const auto mini_status=[](const std::string& fields){return parse_status("{\"ok\":true,\"state\":\"idle\",\"configured\":true,\"input_preferences\":{\"editable\":true,\"vr_controllers_enabled\":true,"+fields+"}}");};
   const auto mini=mini_status("\"mini_hud_enabled\":true,\"mini_hud_gaze_only\":true,\"mini_hud_x\":95,\"mini_hud_y\":10,\"mini_hud_scale\":125");

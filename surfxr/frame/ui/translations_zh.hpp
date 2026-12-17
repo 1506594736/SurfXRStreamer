@@ -48,6 +48,8 @@
 {"desktop mip filter","桌面多级纹理滤镜"},
 {"device sync","设备同步"},
 {"devices","设备"},
+{"sync clipboard text","同步剪贴板文本"},
+{"desktop only / also enable on pc","仅桌面串流，需在电脑端同时开启"},
 {"diagnostic overlays","诊断浮层"},
 {"diagnostics","诊断"},
 {"direct","直连"},

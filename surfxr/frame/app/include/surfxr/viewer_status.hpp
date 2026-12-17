@@ -246,6 +246,7 @@ private:
             record<<",\"gaze_debug_overlay\":"<<(metrics.gaze_debug_overlay?"true":"false");
             record<<",\"boundary_sync_enabled\":"<<(metrics.boundary_sync_enabled?"true":"false");
             record<<",\"sync_raw_battery\":"<<(metrics.sync_raw_battery?"true":"false");
+            record<<",\"clipboard_sync\":"<<(metrics.clipboard_sync?"true":"false");
             record<<",\"transition_hud_enabled\":"<<(metrics.transition_hud_enabled?"true":"false");
             record<<",\"mini_hud_enabled\":"<<(metrics.mini_hud_enabled?"true":"false")
                   <<",\"mini_hud_fps\":"<<(metrics.mini_hud_fps?"true":"false")

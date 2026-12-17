@@ -39,7 +39,10 @@ pub fn status() -> Status {
 fn publish(value: Status) {
     *STATUS.get_or_init(Default::default).lock().unwrap() = value;
 }
+#[path = "text_clipboard.rs"]
+mod clipboard;
 struct Ticket {
+    clipboard: clipboard::Session,
     key: [u8; 32],
     ip: IpAddr,
     hostname: String,
@@ -203,6 +206,7 @@ fn handle(
             tickets.insert(
                 id,
                 Ticket {
+                    clipboard: Default::default(),
                     key,
                     ip: peer,
                     hostname: name.into(),
@@ -218,7 +222,7 @@ fn handle(
             );
             Some(reply)
         }
-        1 | 2 | 4 | 6 | 10 | 11 if peer.is_loopback() => {
+        1 | 2 | 4 | 6 | 10 | 11 | 12 if peer.is_loopback() => {
             let mut id = [0; 32];
             stream.read_exact(&mut id).ok()?;
             if sessions::revoked(&id) { return Some(vec![2]); }
@@ -253,6 +257,18 @@ fn handle(
                 crate::pairing::connected(&ticket.hostname);
             } else if !ticket.consumed {
                 return Some(vec![2]);
+            }
+            if header[8] == 12 {
+                if !cfg.clipboard_sync || !ticket.input || !ticket.unified || !ticket.system
+                    || system[0] != 3 || !sessions::active_desktop(&id)
+                {
+                    ticket.clipboard = Default::default();
+                    return Some(vec![2]);
+                }
+                return ticket.clipboard.exchange(stream);
+            }
+            if header[8] == 2 && system[0] & 18 != 2 {
+                ticket.clipboard = Default::default();
             }
             if header[8] == 11 {
                 return Some(vec![if sessions::watch(&id, stream).is_some() { 0 } else { 2 }]);

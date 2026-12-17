@@ -135,6 +135,8 @@
   "Frame gaze & system buttons": "Frame 注视点与系统按键",
   "Access & sound": "访问与声音",
   "Allow desktop streaming": "允许桌面串流",
+  "Sync clipboard text": "同步剪贴板文本",
+  "Share newly copied text in both directions during desktop streaming. Enable clipboard on Frame too. Requires keyboard and mouse input. Copied passwords can also be shared.": "桌面串流时双向同步新复制的文本，包括可能复制的密码。请同时开启键盘与鼠标输入，并在头显端开启剪贴板同步。",
   "Keyboard & mouse input": "键盘与鼠标输入",
   "Desktop audio": "桌面声音",
   "Require administrator service": "要求管理员服务",

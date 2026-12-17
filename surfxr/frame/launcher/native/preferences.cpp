@@ -14,7 +14,7 @@ const std::vector<std::string> names[] = {{"vr_fps", "vr_quality", "vr_bitrate_m
   [] { std::vector<std::string> result; for (const auto& spec : kInputPreferenceSpecs) result.emplace_back(spec.name); return result; }()};
 constexpr int stream_ids[] = {0,1,2,7,9};
 std::string content(const Paths& p, int family) {
-  auto path = p.state / filenames[family]; return fs::exists(path) ? read_file(path, family ? 1024 : 4096) : "";
+  auto path = p.state / filenames[family]; return fs::exists(path) ? read_file(path, family == 1 ? 1024 : 4096) : "";
 }
 Json values(const Paths& paths, int family) {
   auto data = Json::object(); const auto text = content(paths, family);

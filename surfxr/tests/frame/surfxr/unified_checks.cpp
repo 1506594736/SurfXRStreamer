@@ -1,5 +1,6 @@
 #include "surfxr/startup_probe.hpp"
 #include "unified.hpp"
+#include "clipboard_bridge.hpp"
 #include "surfxr/surfxr.hpp"
 #include "surfxr/surfxr_unified.hpp"
 #include "surfxr/surfxr_unified_media.hpp"
@@ -88,6 +89,16 @@ void unified_session_case(unsigned hello_flags,bool force_aes){
         capabilities.end();++negotiations;
         if(keyboard_enabled)send(unified::Kind::Keyboard,0,Bytes{2,1});
         const auto media_record=[&](unsigned generation,const Bytes& shard){Bytes record;media_cipher.seal(generation,shard.data(),shard.size(),record);return record;};
+        ClipboardBridge bridge;
+        bridge.enabled=std::make_shared<std::atomic_bool>(false);
+        Bytes actions;
+        auto record_action=[&](const Bytes& bytes){actions.push_back(bytes.at(0));};
+        bridge.receive(1,Bytes{0});bridge.tick(1,record_action);
+        require(actions.empty(),"clipboard_opt_in_required");
+        bridge.enabled->store(true);bridge.tick(1,record_action);
+        bridge.enabled->store(false);bridge.tick(1,record_action);
+        bridge.enabled->store(true);bridge.tick(2,record_action);
+        require(actions==Bytes({1,0}),"clipboard_stale_generation");
         unified::StartupProbe sample;
         const auto start_sample=Clock::now();
         for(unsigned i=0;i<15;++i)sample.observe(start_sample+std::chrono::microseconds(500*i));
@@ -112,6 +123,12 @@ void unified_session_case(unsigned hello_flags,bool force_aes){
         Reassembler microphone(1200,true,192000,1u<<2);
         for(unsigned generation=1;generation<=12;++generation){
             const auto begin=next();require(begin.kind==unified::Kind::Begin&&begin.generation==generation&&begin.body==Bytes({static_cast<std::uint8_t>(generation%2?0:1)}),"unified_test_begin_without_handshake");++begins;
+            if(generation==1&&keyboard_enabled){
+                send(unified::Kind::Clipboard,generation,Bytes{0});
+                const auto request=next();
+                require(request.kind==unified::Kind::Clipboard&&request.generation==generation&&request.body==Bytes{1},"clipboard_request");
+                send(unified::Kind::Clipboard,generation,Bytes{3});
+            }
             if(keyboard_enabled){
                 const std::uint8_t pixel[]{10,20,30,255};
                 auto image=keyboard_image::identify(keyboard_image::encode(1,1,pixel),generation);
@@ -190,6 +207,7 @@ void unified_session_case(unsigned hello_flags,bool force_aes){
     struct Join {std::atomic_bool& stop;std::thread& thread;~Join(){stop.store(true);if(thread.joinable())thread.join();}} join{stop,server};
     SessionOptions options;options.host="127.0.0.1";options.local_address="127.0.0.2";options.surfxr_version="21.0.0-dev14";options.surfxr_modes=std::make_shared<Modes>(true);options.microphone_enabled=true;options.surfxr_media_aes=force_aes;
     options.surfxr_dashboard_port=port(broker);
+    options.clipboard_sync=std::make_shared<std::atomic_bool>(keyboard_enabled);
     options.keyboard_overlay=std::make_shared<KeyboardOverlay>();
     options.haptics_queue=std::make_shared<HapticsQueue>();
     SessionCallbacks callbacks;callbacks.audio_pcm=[&](const auto* data,auto size){require(size==4&&data[0]==1&&data[2]==2,"unified_test_audio_pcm");++audio_packets;};

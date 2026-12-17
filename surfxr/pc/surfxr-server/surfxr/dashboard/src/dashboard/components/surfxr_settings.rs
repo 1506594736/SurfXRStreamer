@@ -180,6 +180,7 @@ impl SurfXrSettings {
                 &[
                     "enabled",
                     "allow_input",
+                    "clipboard_sync",
                     "allow_audio",
                     "require_system_service",
                 ],

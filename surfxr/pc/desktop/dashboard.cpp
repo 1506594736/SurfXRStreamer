@@ -8,7 +8,7 @@ Bytes query(unsigned kind,const Ticket* ticket=nullptr,const sockaddr_in* peer=n
     request.push_back((system_identity()?1:0)|(streaming?2:0)|(unified?4:0)|(media_modes?8:0)|(vr?16:0));
     if(kind==3&&unified){request.push_back(static_cast<std::uint8_t>(port));request.push_back(static_cast<std::uint8_t>(port>>8));}
     if(kind==4)request.push_back(static_cast<std::uint8_t>(count));
-    if(kind==10)request.insert(request.end(),body.begin(),body.end());
+    if(kind==10||kind==12)request.insert(request.end(),body.begin(),body.end());
     Socket socket(::socket(AF_INET,SOCK_STREAM,IPPROTO_TCP));require(socket.value!=INVALID_SOCKET,"desktop_dashboard_socket");
     DWORD timeout=500;setsockopt(socket.value,SOL_SOCKET,SO_RCVTIMEO,reinterpret_cast<const char*>(&timeout),sizeof(timeout));setsockopt(socket.value,SOL_SOCKET,SO_SNDTIMEO,reinterpret_cast<const char*>(&timeout),sizeof(timeout));
     sockaddr_in target{};target.sin_family=AF_INET;target.sin_addr.s_addr=htonl(INADDR_LOOPBACK);target.sin_port=htons(dashboard_port);
@@ -16,7 +16,7 @@ Bytes query(unsigned kind,const Ticket* ticket=nullptr,const sockaddr_in* peer=n
     socket.send_all(request);Bytes reply(1);socket.read_all(reply.data(),1);
     if(kind==1&&reply[0]==0){reply.resize(70);socket.read_all(reply.data()+1,69);}
     if(kind==4&&reply[0]==0){reply.resize(2);socket.read_all(reply.data()+1,1);}
-    if((kind==6||kind==10)&&reply[0]==0){std::uint8_t prefix[4];socket.read_all(prefix,4);Reader r(prefix,4);const auto size=r.integer(4);require(size<=65536,"desktop_dashboard_audio_bound");reply.resize(static_cast<std::size_t>(size)+1);socket.read_all(reply.data()+1,static_cast<std::size_t>(size));}
+    if((kind==6||kind==10||kind==12)&&reply[0]==0){std::uint8_t prefix[4];socket.read_all(prefix,4);Reader r(prefix,4);const auto size=r.integer(4);require(size<=65536,"desktop_dashboard_audio_bound");reply.resize(static_cast<std::size_t>(size)+1);socket.read_all(reply.data()+1,static_cast<std::size_t>(size));}
     return reply;
 }
 }
@@ -29,6 +29,17 @@ bool system_identity(){
 Ticket consume_ticket(Control& control,const sockaddr_in& peer){
     const auto bytes=control.receive();require((bytes.size()==40||(bytes.size()==41&&bytes[40]==1))&&std::equal(ticket_magic.begin(),ticket_magic.end(),bytes.begin()),"desktop_dashboard_ticket_required");
     Ticket ticket;std::copy_n(bytes.data()+8,32,ticket.id.begin());auto result=dashboard_ticket(query(1,&ticket,&peer));result.media_modes=bytes.size()==41;return result;
+}
+bool dashboard_clipboard(const Ticket& ticket,const sockaddr_in& peer,unsigned generation,const Bytes& text,Bytes& out){
+    if(!generation||text.size()>16384)return false;
+    try{
+        Writer request;request.integer(generation,4);request.integer(text.size(),2);
+        request.bytes.insert(request.bytes.end(),text.begin(),text.end());
+        const auto reply=query(12,&ticket,&peer,true,0,false,control_port,false,request.bytes);
+        if(reply[0]!=0||reply.size()>16385)return false;
+        out.assign(reply.begin()+1,reply.end());
+        return true;
+    }catch(...){return false;}
 }
 Bytes dashboard_settings(const Ticket& ticket,const sockaddr_in& peer,const Bytes& request){
     try{auto reply=query(10,&ticket,&peer,false,0,false,control_port,false,request);

@@ -1,4 +1,5 @@
 #include "controller.hpp"
+#include "clipboard.hpp"
 #include <csignal>
 #include <iostream>
 #include <regex>
@@ -15,6 +16,7 @@ int main(int argc, char** argv) {
   using namespace surfxr::launcher;
   ::signal(SIGPIPE,SIG_IGN);
   try {
+    if(argc==2&&std::string(argv[1])=="--clipboard-bridge")return ClipboardWindow{}.run();
     auto paths = Paths::user(); const auto command = argc > 1 ? std::string(argv[1]) : "desktop";
     if (command == "--help") {
       std::cout << "surfxr-client: daemon | desktop | window | status | start | stop | config_get | config_set | discover | settings_get/set | image_quality_get/set | input_preferences_get/set\n"

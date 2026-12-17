@@ -58,7 +58,10 @@ inline void viewer_command_checks(const char* directory){
     send("input 12 22\n");send("input 14 135\n");send("input 12 78\n");commands.poll();
     const auto mini_x=commands.poll_input(),mini_scale=commands.poll_input();
     require(mini_x&&mini_x->first==12&&mini_x->second==78&&mini_scale&&mini_scale->first==14&&mini_scale->second==135&&!commands.poll_input(),"mini_hud_numeric_values_not_coalesced_independently");
-    for(const auto* invalid:{"input 16 0\n","input 4 2\n","input 0 2\n","input 0 -1\n","input 0 1x\n","input 0 0\nextra", "input 00 1\n","input 0 -0\n","input 12 023\n"})send(invalid);
+    send("input 16 1\n");commands.poll();
+    const auto clipboard=commands.poll_input();
+    require(clipboard&&clipboard->first==16&&clipboard->second==1,"clipboard_opt_in_missing");
+    for(const auto* invalid:{"input 17 0\n","input 16 2\n","input 4 2\n","input 0 2\n","input 0 -1\n","input 0 1x\n","input 0 0\nextra", "input 00 1\n","input 0 -0\n","input 12 023\n"})send(invalid);
     commands.poll();require(!commands.poll_input(),"invalid_controller_preference_accepted");
     require(!commands.poll_timing(),"timing_command_invented");
     send("timing 1\n");commands.poll();require(commands.poll_timing()==std::optional<bool>{true}&&!commands.poll_timing(),"timing_enable_not_consumed");

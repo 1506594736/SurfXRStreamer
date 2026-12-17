@@ -5,6 +5,7 @@ namespace surfxr::transport::desktop {
 bool system_identity();
 Ticket consume_ticket(Control&,const sockaddr_in&);
 bool dashboard_announce(bool unified=false,unsigned port=control_port,bool media_modes=false);
+bool dashboard_clipboard(const Ticket&,const sockaddr_in&,unsigned,const Bytes&,Bytes&);
 Bytes dashboard_settings(const Ticket&,const sockaddr_in&,const Bytes&);
 bool dashboard_pointer_policy(const Ticket&,const sockaddr_in&,bool fallback=false);
 Bytes dashboard_audio(const Ticket&,const sockaddr_in&);

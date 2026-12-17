@@ -1,4 +1,5 @@
 #include "unified.hpp"
+#include "clipboard_bridge.hpp"
 #include "surfxr/startup_probe.hpp"
 #include "microphone.hpp"
 #include "surfxr/surfxr_modes.hpp"
@@ -48,6 +49,8 @@ struct UnifiedTransport::State:std::enable_shared_from_this<State> {
                     state->priority.send(state->priority_record,false,[&]{return state->cancelled();});}}
         }
     };
+    ClipboardBridge clipboard;
+    std::atomic_uint clipboard_generation{0};
     std::shared_ptr<SettingsSync> settings;
     std::shared_ptr<KeyboardOverlay> keyboard_overlay;std::atomic_bool keyboard_ready{false},desktop_keyboard_ready{false};
     Socket control,video,priority;SessionCallbacks callbacks;std::shared_ptr<Modes> modes;const std::atomic_bool* external_stop=nullptr;
@@ -119,10 +122,14 @@ struct UnifiedTransport::State:std::enable_shared_from_this<State> {
         control_reader=std::thread([this]{
             try{auto& framer=control_framer;auto& pending=pending_control;auto last=Clock::now(),keepalive=last;
                 while(!cancelled()){
+                    const auto clip_gen=clipboard_generation.load();
+                    clipboard.tick(clip_gen,[&](const Bytes& body){send(Kind::Clipboard,clip_gen,body);});
                     if(Clock::now()>=keepalive){send(Kind::KeepAlive,0);if(settings)send(Kind::Settings,0,settings->poll());keepalive=Clock::now()+std::chrono::milliseconds(500);}
                     pollfd fd{control.fd(),POLLIN,0};if(pending.empty())::poll(&fd,1,20);
                     if(!pending.empty()||fd.revents){const auto record=unified::parse(in_control->open(receive_plain(framer,pending,last+unified::stall_timeout)));last=Clock::now();
-                        if(record.kind==Kind::Keyboard&&record.generation==0){
+                        if(record.kind==Kind::Clipboard){
+                            if(record.generation==clipboard_generation.load())clipboard.receive(record.generation,record.body);
+                        }else if(record.kind==Kind::Keyboard&&record.generation==0){
                             require(record.body==Bytes{1}||record.body==Bytes{2}||record.body==Bytes({1,1})||record.body==Bytes({2,1}),"surfxr_keyboard_negotiation");
                             desktop_keyboard_ready.store(record.body.size()==2);keyboard_ready.store(true);if(keyboard_overlay){keyboard_overlay->supported.store(true);keyboard_overlay->clickable.store(record.body[0]==2);}}
                         else if(record.kind==Kind::Keyboard&&record.generation!=0){
@@ -141,6 +148,7 @@ struct UnifiedTransport::State:std::enable_shared_from_this<State> {
                         }else if(record.kind==Kind::Tracking&&record.generation==generation.load()){
                             Bytes framed;little(framed,record.body.size(),4);framed.insert(framed.end(),record.body.begin(),record.body.end());queues[3].push(std::move(framed),4096,record.generation,"surfxr_unified_tracking_queue_full");
                         }else if(record.kind==Kind::Ended&&record.generation==generation.load()){
+                            clipboard.reset();
                             if(record.body==Bytes{2})continue;
                             if(source_stopped_generation.load()==record.generation)continue;
                             if(record.body==Bytes{0}){
@@ -186,7 +194,7 @@ bool UnifiedTransport::available(const SessionOptions& o,const std::function<boo
     }catch(const Cancelled&){throw;}catch(...){}return false;
 }
 UnifiedTransport::UnifiedTransport(const SessionOptions& o,const SessionCallbacks& callbacks,const desktop::Ticket& ticket,const std::atomic_bool* stop):state_(std::make_shared<State>()){
-    auto& s=*state_;s.callbacks=callbacks;s.modes=o.surfxr_modes;s.keyboard_overlay=o.keyboard_overlay;s.settings=o.surfxr_settings;s.external_stop=stop;
+    auto& s=*state_;s.clipboard.enabled=o.clipboard_sync;s.callbacks=callbacks;s.modes=o.surfxr_modes;s.keyboard_overlay=o.keyboard_overlay;s.settings=o.surfxr_settings;s.external_stop=stop;
     require(s.media_wake>=0,"surfxr_unified_queue_event_failed");
     s.control=Socket::connect_tcp(o.host,ticket.port,o.local_address,Clock::now()+std::chrono::seconds(5),[&]{return s.cancelled();});
     Bytes claim(desktop::ticket_magic.begin(),desktop::ticket_magic.end());claim.insert(claim.end(),ticket.id.begin(),ticket.id.end());if(ticket.media_modes)claim.push_back(1);s.send_plain(claim);
@@ -218,7 +226,7 @@ UnifiedTransport::UnifiedTransport(const SessionOptions& o,const SessionCallback
     }
 }
 UnifiedTransport::~UnifiedTransport(){close();}
-void UnifiedTransport::close(){state_->stop();state_->microphone_upload.reset();if(state_->control_reader.joinable())state_->control_reader.join();if(state_->media_reader.joinable())state_->media_reader.join();if(state_->settings)state_->settings->disconnected();state_->keyboard_ready.store(false);if(state_->keyboard_overlay){state_->keyboard_overlay->supported.store(false);state_->keyboard_overlay->clickable.store(false);state_->keyboard_overlay->publish({});}}
+void UnifiedTransport::close(){state_->stop();state_->microphone_upload.reset();if(state_->control_reader.joinable())state_->control_reader.join();if(state_->media_reader.joinable())state_->media_reader.join();state_->clipboard.reset();if(state_->settings)state_->settings->disconnected();state_->keyboard_ready.store(false);if(state_->keyboard_overlay){state_->keyboard_overlay->supported.store(false);state_->keyboard_overlay->clickable.store(false);state_->keyboard_overlay->publish({});}}
 std::string UnifiedTransport::report()const {
     require(state_->stopping.load(),"surfxr_unified_report_requires_join");return "{\"authenticated_connections\":1,\"mode_generations\":"+std::to_string(state_->generation.load())+",\"audio_bytes\":"+std::to_string(state_->audio_bytes.load())+
         ",\"startup_mbps\":"+std::to_string(state_->startup_mbps)+
@@ -226,12 +234,12 @@ std::string UnifiedTransport::report()const {
         ",\"microphone_upload\":{\"start_attempts\":"+std::to_string(state_->microphone_stats.start_attempts)+",\"capture_failures\":"+std::to_string(state_->microphone_stats.capture_failures)+",\"packets\":"+std::to_string(state_->microphone_stats.packets)+"}}";
 }
 Socket UnifiedTransport::begin(bool desktop,const Bytes&){
-    auto& s=*state_;std::lock_guard<std::mutex> reader(s.video_mutex);s.check();const auto gen=s.generation.fetch_add(1)+1;require(gen,"surfxr_unified_generation_exhausted");s.active_desktop.store(desktop);if(s.keyboard_overlay)s.keyboard_overlay->publish({});s.source_failed_generation.store(0);s.source_stopped_generation.store(0);for(auto& queue:s.queues)queue.clear(gen);Bytes begin{static_cast<std::uint8_t>(desktop?0:1)};s.send(Kind::Begin,gen,begin);return Socket(std::make_shared<State::Adapter>(state_,0,gen));
+    auto& s=*state_;std::lock_guard<std::mutex> reader(s.video_mutex);s.check();const auto gen=s.generation.fetch_add(1)+1;require(gen,"surfxr_unified_generation_exhausted");s.active_desktop.store(desktop);s.clipboard_generation.store(desktop?gen:0);if(s.keyboard_overlay)s.keyboard_overlay->publish({});s.source_failed_generation.store(0);s.source_stopped_generation.store(0);for(auto& queue:s.queues)queue.clear(gen);Bytes begin{static_cast<std::uint8_t>(desktop?0:1)};s.send(Kind::Begin,gen,begin);return Socket(std::make_shared<State::Adapter>(state_,0,gen));
 }
 Socket UnifiedTransport::video(){return Socket(std::make_shared<State::Adapter>(state_,1,state_->generation.load()));}
 Socket UnifiedTransport::priority(){return Socket(std::make_shared<State::Adapter>(state_,2,state_->generation.load()));}
 Socket UnifiedTransport::tracking(const Bytes& caps){state_->check();const auto gen=state_->generation.load();state_->queues[3].clear(gen);state_->send(Kind::TrackingBegin,gen,caps);return Socket(std::make_shared<State::Adapter>(state_,3,gen));}
-void UnifiedTransport::end(){try{if(!state_->cancelled()&&!state_->failed.load())state_->send(Kind::End,state_->generation.load());}catch(const Cancelled&){}catch(...){state_->failed.store(true);}}
+void UnifiedTransport::end(){state_->clipboard_generation.store(0);try{if(!state_->cancelled()&&!state_->failed.load())state_->send(Kind::End,state_->generation.load());}catch(const Cancelled&){}catch(...){state_->failed.store(true);}}
 void UnifiedTransport::check(){state_->check();if(state_->microphone_upload)state_->microphone_upload->check();}
 void UnifiedTransport::keyboard_visibility(bool visible){
     if(state_->keyboard_ready.load()&&(!state_->active_desktop.load()||state_->desktop_keyboard_ready.load()))

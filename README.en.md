@@ -62,6 +62,7 @@ Steam Frame runs Linux-based SteamOS and uses the ARM64 client. WSL on a PC supp
 | Upgrades | Keep trusted devices and manual IPs. Pair again if an older build already erased a device. |
 | Startup check | After authentication, unified streaming briefly samples the downlink. Only the first adaptive VR target uses this estimate. Desktop and fixed VR targets retain the configured values. |
 | Live diagnosis | Open Statistics during VR streaming for sustained rendering, encoding, estimated network, decoding, queue and headset FPS issues. Chinese and English are available. |
+| Clipboard | Off by default on both devices. On PC open **Settings → SurfXR features → Desktop streaming** and enable **Keyboard & mouse input** and **Sync clipboard text**. On Frame press left View on the desktop and enable **Sync clipboard text** in **Devices**. Copy new text during unified desktop streaming and paste on the other device. |
 | Decoder recovery | The launcher prefers hardware decoding. For H.264 and 8-bit HEVC, device failures or repeated busy errors can trigger software decoding up to 12,582,912 pixels per stream. Lower the resolution if playback slows down. |
 | Encoder fallback | Desktop tries hardware H.264 if HEVC initialization fails. Unified VR can retry H.264 on NVIDIA and AMD for 8-bit SDR. Intel VR retains its oneVPL HEVC restriction. |
 | Encoding | Choose a codec, preset, multi-pass mode and gaze streaming in Picture & performance. Unified VR selects NVIDIA NVENC, AMD AMF or Intel oneVPL based on the GPU. Driver support varies. AMD and Intel still need hardware verification. |
@@ -74,6 +75,8 @@ Steam Frame runs Linux-based SteamOS and uses the ARM64 client. WSL on a PC supp
 | Dashboard sign-in startup and log level | PC **Quick setup → Startup & diagnostics**. Dashboard can start independently in the tray. Logs default to Warning; Debug enables detail and severity changes apply immediately. |
 | View and disconnect desktop devices | PC **Devices → Desktop / unified connections** shows devices, addresses and desktop/VR/idle state without requiring SteamVR. **Disconnect session** keeps pairing; reconnect from the headset when needed. |
 | Hide or exit Dashboard | With a tray icon, closing the window hides it and keeps streaming. Confirming **Exit completely** first notifies the service to disconnect all sessions. Update both Dashboard and the desktop service for this behavior; the service remains installed/running. |
+
+Clipboard sync requires matching builds, the Windows desktop service and a headset graphical session supporting background clipboard access. Only newly copied plain text up to 16 KiB is shared. Sync pauses in VR. Copied passwords may be shared while enabled.
 
 <a id="controller-guide"></a>
 
