@@ -123,10 +123,16 @@ int main(int argc,char** argv){try {
             if(c<3){
                 if(y>=64)expected=local>=32?0:code(eye,crops.topLeft[eye][0]+local,crops.topLeft[eye][1]+y-64,c,revision);
                 else {
-                    const double sx=std::clamp(original((local+.5)/64)*192-.5,0.,191.),sy=std::clamp(original((y+.5)/64)*160-.5,0.,159.);
-                    const int ix=int(sx),iy=int(sy);const double fx=sx-ix,fy=sy-iy;double value=0;
-                    for(unsigned dy=0;dy<2;++dy)for(unsigned dx=0;dx<2;++dx)value+=(dx?fx:1-fx)*(dy?fy:1-fy)*linear(code(eye,ix+dx,iy+dy,c,revision));
-                    expected=srgb(value);
+                    auto radius=[](double p){return std::max(0.,std::abs(p-32.)-24.)*0.375/512.;};
+                    double value=0;
+                    for(int ox:{-1,1})for(int oy:{-1,1}){
+                        const double sx=std::clamp((original((local+.5)/64)+ox*radius(local+.5))*192-.5,0.,191.);
+                        const double sy=std::clamp((original((y+.5)/64)+oy*radius(y+.5))*160-.5,0.,159.);
+                        const int ix=int(sx),iy=int(sy);const double fx=sx-ix,fy=sy-iy;
+                        for(unsigned dy=0;dy<2;++dy)for(unsigned dx=0;dx<2;++dx)
+                            value+=(dx?fx:1-fx)*(dy?fy:1-fy)*linear(code(eye,ix+dx,iy+dy,c,revision));
+                    }
+                    expected=srgb(value/4);
                 }
             }
             const auto actual=static_cast<unsigned char*>(mapped.pData)[y*mapped.RowPitch+x*4+c];

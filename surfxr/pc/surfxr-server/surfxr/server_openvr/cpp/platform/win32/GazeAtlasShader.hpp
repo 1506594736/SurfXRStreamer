@@ -16,6 +16,11 @@ float originalUV(float encoded) {
     if(encoded < 0.875) return (encoded - 0.125) * (2.0 / 3.0) + 0.25;
     return 1.0 - sqrt(1.0 - encoded) * 0.7071067811865475;
 }
+float3 eyeSample(uint eye, float2 uv) {
+    uv = clamp(uv, 0.5 / float2(eyeSize), 1.0 - 0.5 / float2(eyeSize));
+    uv.x = (uv.x + float(eye)) * 0.5;
+    return source.SampleLevel(linearSampler, uv, 0).rgb;
+}
 float4 main(float4 position : SV_POSITION) : SV_TARGET {
     uint eye = uint(position.x) / baseSize.x;
     float2 p = float2(position.x - float(eye * baseSize.x), position.y);
@@ -23,14 +28,21 @@ float4 main(float4 position : SV_POSITION) : SV_TARGET {
     if(position.y < float(baseSize.y)) {
         float2 encoded = p / float2(baseSize);
         uv = float2(originalUV(encoded.x), originalUV(encoded.y));
+        // Gradually widen the linear-light filter where the outer atlas
+        // compresses the most. Each tap stays inside its source eye.
+        float2 edge = saturate((abs(encoded - 0.5) - 0.375) * 8.0);
+        [branch] if (any(edge > 0.0)) {
+            float2 stepUV = edge * 0.375 / float2(baseSize);
+            float2 other = float2(stepUV.x, -stepUV.y);
+            float3 rgb = eyeSample(eye, uv - stepUV) + eyeSample(eye, uv + stepUV)
+                       + eyeSample(eye, uv - other) + eyeSample(eye, uv + other);
+            return float4(rgb * 0.25, 1);
+        }
     } else {
         p.y -= float(baseSize.y);
         if(p.x >= float(focusSize.x)) return float4(0,0,0,1);
         uv = (float2(eye == 0u ? leftCrop : rightCrop) + p) / float2(eyeSize);
     }
-    // Clamp each original eye separately; never bleed the stereo seam.
-    uv = clamp(uv, 0.5 / float2(eyeSize), 1.0 - 0.5 / float2(eyeSize));
-    uv.x = (uv.x + float(eye)) * 0.5;
-    return float4(source.SampleLevel(linearSampler, uv, 0).rgb, 1);
+    return float4(eyeSample(eye, uv), 1);
 }
 )hlsl";

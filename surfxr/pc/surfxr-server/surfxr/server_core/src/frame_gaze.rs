@@ -1,15 +1,84 @@
 //! Tracking/crop association in the original Frame clock.
-use surfxr_sockets::{FrameGazeConfig, decode_frame_gaze};
 use std::{
     collections::VecDeque,
     time::{Duration, Instant},
 };
+use surfxr_sockets::{FrameGazeConfig, decode_frame_gaze};
 const CAPACITY: usize = 1024;
 const FRESHNESS: Duration = Duration::from_millis(100);
+#[derive(Clone, Copy)]
+struct Eye {
+    sampled: u64,
+    received: Instant,
+    raw: [f32; 2],
+    stable: [f32; 2],
+    velocity: [f32; 2],
+}
+
+impl Eye {
+    fn track(
+        last: Option<Self>,
+        raw: [f32; 2],
+        sampled: u64,
+        received: Instant,
+        resolution: [u32; 2],
+    ) -> Self {
+        let mut next = Self {
+            raw,
+            stable: raw,
+            sampled,
+            received,
+            velocity: [0.; 2],
+        };
+        let Some(previous) = last else { return next };
+        let dt = sampled.saturating_sub(previous.sampled) as f32 / 1e6;
+        if !(1.0..=30.0).contains(&dt)
+            || received.saturating_duration_since(previous.received) >= FRESHNESS
+        {
+            return next;
+        }
+        for axis in 0..2 {
+            let pixels = resolution[axis] as f32 * 0.5;
+            if (raw[axis] - previous.stable[axis]).abs() * pixels < 1.5 {
+                next.stable[axis] = previous.stable[axis];
+            } else {
+                next.velocity[axis] = (raw[axis] - previous.raw[axis]) / dt;
+            }
+        }
+        next
+    }
+
+    fn focus(
+        &self,
+        previous: Option<Self>,
+        age_ns: u64,
+        resolution: [u32; 2],
+        size: [u32; 2],
+    ) -> [f32; 2] {
+        let Some(old) = previous else {
+            return self.stable;
+        };
+        // Only compensate measured sample age on two consistent movements.
+        // Stop immediately on reversal, a fixation, or a stale sample.
+        let lead_ms = (age_ns as f32 / 1e6).min(8.);
+        std::array::from_fn(|axis| {
+            let v = self.velocity[axis];
+            let prior = old.velocity[axis];
+            if age_ns > 30_000_000 || v * prior <= 0. {
+                return self.stable[axis];
+            }
+            let limit = 0.25 * size[axis] as f32 / resolution[axis] as f32;
+            let shift = (v.abs().min(prior.abs()) * lead_ms).min(limit);
+            (self.stable[axis] + shift.copysign(v)).clamp(-0.5, 0.5)
+        })
+    }
+}
+
 pub struct FrameGazeState {
     pub config: FrameGazeConfig,
     resolution: [u32; 2],
-    last: [Option<(u64, Instant, [f32; 2])>; 2],
+    last: [Option<Eye>; 2],
+    prior: [Option<Eye>; 2],
     origin_epoch: u64,
     tracking: VecDeque<(Duration, [Instant; 2], [[u32; 2]; 2])>,
     encoded: VecDeque<(Duration, [[u32; 2]; 2])>,
@@ -20,6 +89,7 @@ impl FrameGazeState {
             config,
             resolution,
             last: [None; 2],
+            prior: [None; 2],
             origin_epoch: 0,
             tracking: VecDeque::new(),
             encoded: VecDeque::new(),
@@ -49,6 +119,7 @@ impl FrameGazeState {
         if let Some(sample) = sample {
             if sample.origin_epoch != self.origin_epoch {
                 self.last = [None; 2];
+                self.prior = [None; 2];
                 self.origin_epoch = sample.origin_epoch;
             }
             if sample.sampled_ns <= stamp && stamp - sample.sampled_ns < FRESHNESS.as_nanos() as u64
@@ -59,32 +130,40 @@ impl FrameGazeState {
                             .position
                             .iter()
                             .all(|p| p.is_finite() && (-0.5..=0.5).contains(p))
-                        && self.last[eye]
-                            .is_none_or(|(previous, _, _)| sample.sampled_ns >= previous)
+                        && self.last[eye].is_none_or(|old| sample.sampled_ns > old.sampled)
                     {
-                        if self.last[eye]
-                            .is_none_or(|(previous, _, _)| sample.sampled_ns != previous)
-                        {
-                            self.last[eye] = Some((sample.sampled_ns, now, value.position));
-                        }
+                        self.prior[eye] = self.last[eye];
+                        self.last[eye] = Some(Eye::track(
+                            self.prior[eye],
+                            value.position,
+                            sample.sampled_ns,
+                            now,
+                            self.resolution,
+                        ));
                     }
                 }
             }
         } else {
             self.last = [None; 2];
+            self.prior = [None; 2];
         }
         let fresh: [_; 2] = std::array::from_fn(|eye| {
             self.last[eye]
-                .filter(|(sample, received, _)| {
-                    stamp >= *sample
-                        && stamp - sample < FRESHNESS.as_nanos() as u64
-                        && now.saturating_duration_since(*received) < FRESHNESS
+                .filter(|e| {
+                    stamp >= e.sampled
+                        && stamp - e.sampled < FRESHNESS.as_nanos() as u64
+                        && now.saturating_duration_since(e.received) < FRESHNESS
                 })
-                .map(|(sample, received, p)| {
+                .map(|e| {
+                    let age = stamp - e.sampled;
                     (
-                        (received + FRESHNESS)
-                            .min(now + FRESHNESS - Duration::from_nanos(stamp - sample)),
-                        p,
+                        (e.received + FRESHNESS).min(now + FRESHNESS - Duration::from_nanos(age)),
+                        e.focus(
+                            self.prior[eye],
+                            age,
+                            self.resolution,
+                            [self.config.focus_width, self.config.focus_height],
+                        ),
                     )
                 })
         });
@@ -259,5 +338,26 @@ mod tests {
         assert_eq!(s.tracking.len(), CAPACITY);
         assert_eq!(s.encoded.len(), CAPACITY);
         assert_eq!(s.encoded(Duration::ZERO), None);
+    }
+
+    #[test]
+    fn follow_consistent_motion_without_leading_saccades_or_stationary_noise() {
+        let now = Instant::now();
+        let mut s = state();
+        for (ms, x, expected) in [
+            (10, 0., 48),
+            (20, 0.02, 48),
+            (30, 0.125, 56),
+            (40, 0.25, 68),
+            (50, 0.125, 56),
+            (60, 0.125, 56),
+        ] {
+            let ts = Duration::from_millis(ms + 8);
+            assert!(s.update(ts, &feedback(ms * 1_000_000, 1, [x, 0.]), now));
+            assert_eq!(s.compose(ts, now), [[expected, 48]; 2]);
+        }
+        let ts = Duration::from_millis(78);
+        s.update(ts, &feedback(70_000_000, 2, [0.25, 0.]), now);
+        assert_eq!(s.compose(ts, now), [[64, 48]; 2]);
     }
 }
