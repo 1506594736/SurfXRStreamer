@@ -58,9 +58,9 @@ Steam Frame runs Linux-based SteamOS and uses the ARM64 client. WSL on a PC supp
 
 | What to change | Where to find it |
 |---|---|
-| Auto quality | Open **Settings → Quick setup → Picture & performance** during VR streaming. After enough samples, use **Apply recommended quality** to set resolution, refresh rate and an adaptive bitrate ceiling. Applying the recommendation disables a conflicting minimum. Browsing preserves manual values. |
+| Auto quality | Open **Settings → Quick setup → Picture & performance** during VR streaming. After enough samples, use **Apply recommended quality** to set resolution and refresh rate only. The bitrate suggestion is informational. New installs use Constant. Choose Constant or Adaptive under VR bitrate. |
 | Upgrades | Keep trusted devices and manual IPs. Pair again if an older build already erased a device. |
-| Startup check | After authentication, unified streaming briefly samples the downlink. A valid sample may reduce desktop bitrate and the first adaptive VR target. Manual VR bitrate is preserved. |
+| Startup check | After authentication, unified streaming briefly samples the downlink. Only the first adaptive VR target uses this estimate. Desktop and fixed VR targets retain the configured values. |
 | Live diagnosis | Open Statistics during VR streaming for sustained rendering, encoding, estimated network, decoding, queue and headset FPS issues. Chinese and English are available. |
 | Decoder recovery | The launcher prefers hardware decoding. For H.264 and 8-bit HEVC, device failures or repeated busy errors can trigger software decoding up to 12,582,912 pixels per stream. Lower the resolution if playback slows down. |
 | Encoder fallback | Desktop tries hardware H.264 if HEVC initialization fails. Unified VR can retry H.264 on NVIDIA and AMD for 8-bit SDR. Intel VR retains its oneVPL HEVC restriction. |

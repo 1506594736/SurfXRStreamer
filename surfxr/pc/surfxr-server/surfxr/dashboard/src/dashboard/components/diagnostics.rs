@@ -10,7 +10,7 @@ use surfxr_events::GraphStatistics;
 const ADVICE: [&str; 7] = [
     "Rendering is slow. Lower game graphics or rendering resolution.",
     "Encoding is slow. Try a faster preset or a lower refresh rate.",
-    "Estimated network delay is high. Lower the adaptive ceiling and check Wi-Fi.",
+    "Estimated network delay is high. Check Wi-Fi or lower the bitrate.",
     "Decoding is slow. Lower streaming resolution or try H.264.",
     "Frames are waiting for decoding. Lower the refresh rate.",
     "Headset FPS trails PC FPS. Check headset load and wireless stability.",

@@ -63,6 +63,6 @@ After authentication, Frame adds "frame_startup_probe":1 to the desktop capabili
 
 The client samples up to 160 ms and needs at least 16 packets spanning 1 ms. It returns a generation-zero authenticated KeepAlive body [0x53, 0x58, 1, Mbps] for estimates of 1–250 Mbps. Missing, stale, duplicate or invalid results have no effect. Legacy clients omit the capability. A legacy daemon ignores the extra JSON key and the viewer proceeds on timeout.
 
-For 15 seconds the daemon can use 75% of the estimate with a 5 Mbps floor. The desktop rate is capped per active monitor at startup. The internal frame_startup_budget_mbps field limits the first adaptive VR target subject to manual limits. Fixed VR rates bypass it. The sample includes scheduling, pacing and loss effects and cannot establish peak Wi-Fi capacity.
+For 15 seconds the daemon can use 75% of the estimate with a 5 Mbps floor. Desktop always uses the configured per-monitor rate. The internal frame_startup_budget_mbps field limits the first adaptive VR target subject to manual limits. Fixed VR rates bypass it. The sample includes scheduling, pacing and loss effects and cannot establish peak Wi-Fi capacity.
 
 The desktop decoder configuration continues to encode H.264/HEVC as 0/1 for mono and 1/2 in a layout. Each output publishes the selected codec and its actual headers before media.

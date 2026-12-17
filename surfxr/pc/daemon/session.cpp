@@ -112,7 +112,7 @@ public:
                             Bytes body{1};if(enabled&&size)body.insert(body.end(),data,data+size);
                             std::lock_guard<std::mutex> lock(candidate_mutex_);candidate_pending_=std::make_pair(generation,std::move(body));
                         },candidate_click_,true);
-                    if(desktop){backend->desktop(runtime_.desktop,ticket_.fps,desktop_rate(),ticket_.input,[this](unsigned count){const auto updated=dashboard_monitors(ticket_,peer_,count);if(updated)monitor_count_.store(updated);return updated?updated:count?0:monitor_count_.load();},[this]{return worker_.idle();},[this]{return prefer_pc_mouse_.load();});}
+                    if(desktop){backend->desktop(runtime_.desktop,ticket_.fps,ticket_.bitrate,ticket_.input,[this](unsigned count){const auto updated=dashboard_monitors(ticket_,peer_,count);if(updated)monitor_count_.store(updated);return updated?updated:count?0:monitor_count_.load();},[this]{return worker_.idle();},[this]{return prefer_pc_mouse_.load();});}
                     else {if(keyboard_capable_)keyboard_=std::make_unique<Keyboard>(runtime_.candidate_update,candidate_click_);backend->vr(capabilities(vr_caps_),worker_);}
                     mode_.store(desktop?1:2);
                 }else if(record.kind==Kind::End){if(record.generation==generation_.load()){
@@ -160,10 +160,6 @@ private:
     }
     unsigned fresh_budget()const{
         return Clock::now()-probed_at_<std::chrono::seconds(15)?startup_budget_:0;
-    }
-    unsigned desktop_rate()const{
-        const auto budget=fresh_budget();
-        return budget?std::min<unsigned>(ticket_.bitrate,std::max(1u,budget/monitor_count_.load())):ticket_.bitrate;
     }
     Bytes capabilities(const Bytes& caps){
         auto config=dashboard_audio(ticket_,peer_);Bytes output(65536);
