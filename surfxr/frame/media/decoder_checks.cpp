@@ -240,6 +240,24 @@ int video_decoder_self_test(){
         software.impl_->codec.reset(avcodec_alloc_context3(nullptr));
         require(!software.impl_->recover_busy(VideoDecodeError("fixture",AVERROR(EBUSY))),"busy_recovery_changed_software_policy");
     }
+    {
+        LatestFrameSlot slot;VideoDecoder decoder(slot,DecoderBackend::Auto);
+        auto& state=*decoder.impl_;
+        state.config_codec=1;state.config_width=state.config_height=256;
+        state.codec.reset(avcodec_alloc_context3(nullptr));
+        require(!state.can_fallback(1,8192,4096)&&!state.can_fallback(10,256,256),"fallback_policy");
+        require(!state.recover_busy(VideoDecodeError("invalid_h264_annexb_sequence")),"fallback_bad_input");
+        require(state.recover_busy(VideoDecodeError("video_send_failed",AVERROR(ENODEV)))&&
+                state.software_pending&&decoder.needs_keyframe(),"fallback_device_loss");
+        const std::uint8_t predicted[]{0,0,0,1,0x41,0xe0};
+        decoder.submit(predicted,sizeof(predicted),9);
+        require(!state.codec&&state.stats.packets==0,"fallback_predicted_frame");
+        decoder.configure(1,256,256,true);
+        require(state.stats.backend==DecoderBackend::Software&&state.stats.software_fallbacks==1&&
+                state.codec&&!state.recover_busy(VideoDecodeError("fixture",AVERROR(EIO))),"fallback_open");
+        decoder.submit(predicted,sizeof(predicted),10);
+        require(decoder.needs_keyframe()&&state.stats.packets==0,"fallback_lost_idr_gate");
+    }
     // Exercise publication with the actual V4L2 metadata gap without opening a
     // decoder/device. These YCbCr patches use an independent Kr/Kb reference,
     // rather than comparing two calls into the same swscale implementation.

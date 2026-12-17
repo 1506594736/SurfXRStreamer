@@ -29,7 +29,7 @@ int main(int argc,char** argv){
         std::cout<<"SurfXR Frame viewer\n"
             "--host PC_IPV4 [--local-address FRAME_IPV4] [--surfxr-desktop]\n"
             "--surfxr-version 21.0.0-dev14|20.14.1 (default 21.0.0-dev14)\n"
-            "--seconds 0..3600 (0: until disconnect) --decoder v4l2|software\n"
+            "--seconds 0..3600 (0: until disconnect) --decoder auto|v4l2|software\n"
             "--audio on|off --microphone on|off --input on|off\n"
             "--cpu-affinity available|inherit --status-file /PATH\n"
             "PC trust is required. v21 supports desktop/VR switching in the same viewer.\n";

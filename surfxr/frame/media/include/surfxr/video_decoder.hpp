@@ -8,7 +8,7 @@
 #include <stdexcept>
 
 namespace surfxr {
-enum class DecoderBackend { Software, V4l2 };
+enum class DecoderBackend { Software, V4l2, Auto };
 enum class DecoderFrameLayout { Single, PackedStereo };
 const char* decoder_backend_name(DecoderBackend backend) noexcept;
 class VideoDecodeError : public std::runtime_error {
@@ -42,7 +42,7 @@ struct DecoderStats {
     std::uint64_t async_backpressure_wait_ns=0,async_discarded_packets=0;
     std::uint64_t metadata_from_opaque=0,metadata_from_pts=0,metadata_unmatched=0;
     std::uint64_t sequence_changes=0,sequence_restarts=0,waiting_for_keyframe_packets=0;
-    std::uint64_t hardware_busy_recoveries=0;
+    std::uint64_t hardware_busy_recoveries=0,software_fallbacks=0;
     std::uint32_t width=0,height=0;
     // Numeric AVColorSpace/AVColorRange from the latest decoded AVFrame.
     // -1 means no frame has been observed; retain unspecified values verbatim.
@@ -58,6 +58,7 @@ struct DecoderStats {
     int ffmpeg_code=0;
 };
 // A single producer owns this synchronous decoder with CPU-readable output.
+// Auto prefers V4L2 and can switch to software on device failure.
 // V4l2 explicitly selects H264 or HEVC8 hardware; no software fallback.
 // Complete packets go to libavcodec or the owned stateful HEVC device;
 // no container/file demuxer is used live. HEVC capture starts at SOURCE_CHANGE,

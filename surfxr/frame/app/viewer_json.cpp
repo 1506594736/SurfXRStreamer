@@ -250,6 +250,7 @@ std::string decoder_json(const surfxr::DecoderStats& decoder){
         <<",\"sequence_changes\":"<<decoder.sequence_changes<<",\"sequence_restarts\":"<<decoder.sequence_restarts
         <<",\"waiting_for_keyframe_packets\":"<<decoder.waiting_for_keyframe_packets
         <<",\"hardware_busy_recoveries\":"<<decoder.hardware_busy_recoveries
+        <<",\"software_fallbacks\":"<<decoder.software_fallbacks
         <<",\"backend\":"<<quoted_error(surfxr::decoder_backend_name(decoder.backend))
         <<",\"selected_decoder\":"<<quoted_error(decoder.selected_decoder)
         <<",\"pixel_format\":"<<quoted_error(decoder.pixel_format)

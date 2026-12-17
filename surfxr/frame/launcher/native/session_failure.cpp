@@ -45,7 +45,7 @@ constexpr Reason reasons[] = {
    "SURFXR discovery succeeded, but the streaming TCP connection did not open before its deadline.",
    "Check PC firewall access for SurfXR Dashboard and that the selected PC IP is reachable from this link."},
   {"v4l2_requires_h264_or_hevc8", "Hardware codec unsupported",
-   "The incoming codec is not supported by this Frame hardware decoder; no software fallback is enabled.",
+   "Automatic recovery supports H.264 and 8-bit HEVC only.",
    "Select H.264 or HEVC 8-bit in SurfXR Dashboard, then reconnect."},
   {"v4l2_decoder_unavailable", "Hardware decoder unavailable",
    "The requested V4L2 hardware decoder is unavailable on Frame.",

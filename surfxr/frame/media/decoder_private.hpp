@@ -206,7 +206,7 @@ struct VideoDecoder::Impl {
     H264SequenceTracker h264_sequence;
     bool h264_started=false,hevc_started=false;
     bool sequence_pending=false,keyframe_request=false;
-    bool hardware_recovery_pending=false;
+    bool hardware_recovery_pending=false,automatic=false,software_pending=false;
     unsigned busy_recoveries_in_configuration=0;
     // V4L2 M2M carries PTS through its buffer timestamp but drops opaque_ref.
     // A bounded packet-ID map preserves the exact source metadata through
@@ -217,9 +217,10 @@ struct VideoDecoder::Impl {
         rgba_pool(layout==DecoderFrameLayout::PackedStereo?2*kRgbaPoolBytes:kRgbaPoolBytes,std::move(allocator),pixel_limit),
         nv12_pool(std::move(nv12_allocator)),converter(rgba_threads){
         require(layout==DecoderFrameLayout::Single||layout==DecoderFrameLayout::PackedStereo,"invalid_decoder_frame_layout");
-        require(backend==DecoderBackend::Software || backend==DecoderBackend::V4l2,"invalid_decoder_backend");
+        automatic=backend==DecoderBackend::Auto;
+        require(automatic || backend==DecoderBackend::Software || backend==DecoderBackend::V4l2,"invalid_decoder_backend");
         require(rgba_threads==1||rgba_threads==4,"invalid_rgba_threads");
-        stats.backend=backend;
+        stats.backend=automatic?DecoderBackend::V4l2:backend;
         stats.rgba_conversion_threads=rgba_threads;
         require(frame && packet,"decoder_allocation_failed");
         // Protocol reports never include library log text or encoded payloads.
@@ -231,9 +232,24 @@ struct VideoDecoder::Impl {
         catch(const VideoDecodeError& error){stats.failed=true;stats.ffmpeg_code=error.ffmpeg_code;throw;}
         catch(...){stats.failed=true;throw;}
     }
+    bool can_fallback(std::uint32_t code,unsigned w,unsigned h)const{
+        return automatic&&stats.backend==DecoderBackend::V4l2&&(code==1||code==2)&&
+            w>=128&&h>=128&&std::int64_t{w}*h<=12*1024*1024;
+    }
+    static bool device_failure(const VideoDecodeError& error){
+        for(const char* stage:{"v4l2_decoder_unavailable","v4l2_decoder_open_failed","hevc_device_open_failed",
+              "hevc_stateful_device_unavailable","hevc_output_format_failed","hevc_request_buffers_failed",
+              "hevc_stream_on_failed","hevc_device_progress_timeout","hevc_subscribe_failed"})
+            if(std::strcmp(error.what(),stage)==0)return true;
+        return error.ffmpeg_code==AVERROR(ENODEV)||error.ffmpeg_code==AVERROR(EIO);
+    }
     bool recover_busy(const VideoDecodeError& error){
-        if(stats.backend!=DecoderBackend::V4l2||error.ffmpeg_code!=AVERROR(EBUSY)||
-           (!codec&&!hevc)||finished||decoder_eof||busy_recoveries_in_configuration>=2)return false;
+        if(stats.backend!=DecoderBackend::V4l2||(!codec&&!hevc)||finished||decoder_eof)return false;
+        const bool busy=error.ffmpeg_code==AVERROR(EBUSY);
+        if(!busy||busy_recoveries_in_configuration>=2){
+            if(!can_fallback(config_codec,config_width,config_height)||(!busy&&!device_failure(error)))return false;
+            software_pending=true;
+        }
         // send_packet can already have consumed input before reporting a driver
         // error. Never resubmit that packet or continue its reference chain.
         // Retire MMAP refs now; reopen only at a fresh validated IDR/IRAP using
@@ -241,8 +257,8 @@ struct VideoDecoder::Impl {
         av_frame_unref(frame.get());av_packet_unref(packet.get());codec.reset();hevc.reset();
         source_stamps.clear();h264_started=hevc_started=false;
         hardware_recovery_pending=sequence_pending=keyframe_request=true;
-        ++busy_recoveries_in_configuration;
-        ++stats.hardware_busy_recoveries;
+        if(!software_pending){++busy_recoveries_in_configuration;++stats.hardware_busy_recoveries;}
+        else output.clear();
         return true;
     }
     void publish(){

@@ -33,7 +33,7 @@ const AVCodec* select_codec(std::uint32_t code,DecoderBackend backend){
 
 } // namespace decoder_detail
 const char* decoder_backend_name(DecoderBackend backend) noexcept{
-    switch(backend){case DecoderBackend::Software:return "software";case DecoderBackend::V4l2:return "v4l2";}
+    switch(backend){case DecoderBackend::Auto:return "auto";case DecoderBackend::Software:return "software";case DecoderBackend::V4l2:return "v4l2";}
     return "invalid";
 }
 VideoDecoder::VideoDecoder(LatestFrameSlot& output,DecoderBackend backend,FrameSink sink,unsigned rgba_threads,RgbaFrameAllocator allocator,FrameDemand demand,DecoderFrameLayout layout,Nv12FrameAllocator nv12_allocator):
@@ -48,37 +48,52 @@ void VideoDecoder::configure(std::uint32_t code,std::uint32_t width,std::uint32_
         if((s.codec||s.hevc) && same && !restart)return;
         if(!s.hardware_recovery_pending)s.busy_recoveries_in_configuration=0;
         if(width!=s.config_width||height!=s.config_height){s.rgba_pool.clear(s.stats);s.nv12_pool.clear(s.stats);}
-        const auto* decoder=select_codec(code,s.stats.backend);
-        if(!s.frame)s.frame.reset(av_frame_alloc());
-        if(!s.packet)s.packet.reset(av_packet_alloc());
-        require(s.frame && s.packet,"decoder_allocation_failed");
-        if(s.stats.backend==DecoderBackend::V4l2){
-            require(width>=128 && height>=128,"v4l2_dimensions_below_128");
-            // STREAMOFF closes the old session before opening another iris owner.
-            // Published DMA-BUFs retain their backing allocation through GPU completion.
-            av_frame_unref(s.frame.get());av_packet_unref(s.packet.get());
-            s.codec.reset();s.hevc.reset();if(!restart||!same)s.output.clear();
-        }
-        s.stats.selected_decoder=decoder->name;s.stats.pixel_format="none";
-        if(s.stats.backend==DecoderBackend::V4l2&&code==2){
-            s.hevc=std::make_unique<V4l2Hevc>(width,height,s.pixel_limit>kMaxPixels);s.stats.selected_decoder="hevc_v4l2";
-        }else{
-            Codec next(avcodec_alloc_context3(decoder));require(bool(next),"codec_allocation_failed");
-            next->width=static_cast<int>(width);next->height=static_cast<int>(height);
-            next->max_pixels=s.pixel_limit;next->thread_count=2;next->thread_type=FF_THREAD_SLICE;
-            next->err_recognition=AV_EF_EXPLODE;next->flags|=AV_CODEC_FLAG_COPY_OPAQUE;
+        if(s.automatic&&!same)s.stats.backend=DecoderBackend::V4l2;
+        const auto open=[&]{
+            const auto* decoder=select_codec(code,s.stats.backend);
+            if(!s.frame)s.frame.reset(av_frame_alloc());
+            if(!s.packet)s.packet.reset(av_packet_alloc());
+            require(s.frame && s.packet,"decoder_allocation_failed");
             if(s.stats.backend==DecoderBackend::V4l2){
-                next->coded_width=next->width;next->coded_height=next->height;
-                next->pix_fmt=AV_PIX_FMT_NV12;
-                // PTS is an ordinal in this client, not a server/OpenXR clock. A
-                // nonzero timebase is required by the V4L2 timeval conversion.
-                next->pkt_timebase={1,1000000};
-                next->thread_count=1;next->thread_type=0;
+                require(width>=128 && height>=128,"v4l2_dimensions_below_128");
+                // STREAMOFF closes the old session before opening another iris owner.
+                // Published DMA-BUFs retain their backing allocation through GPU completion.
+                av_frame_unref(s.frame.get());av_packet_unref(s.packet.get());
+                s.codec.reset();s.hevc.reset();if(!restart||!same)s.output.clear();
             }
-            ffcheck(avcodec_open2(next.get(),decoder,nullptr),s.stats.backend==DecoderBackend::V4l2?
-                    "v4l2_decoder_open_failed":"software_decoder_open_failed");
-            s.codec=std::move(next);
+            s.stats.selected_decoder=decoder->name;s.stats.pixel_format="none";
+            if(s.stats.backend==DecoderBackend::V4l2&&code==2){
+                s.hevc=std::make_unique<V4l2Hevc>(width,height,s.pixel_limit>kMaxPixels);s.stats.selected_decoder="hevc_v4l2";
+            }else{
+                Codec next(avcodec_alloc_context3(decoder));require(bool(next),"codec_allocation_failed");
+                next->width=static_cast<int>(width);next->height=static_cast<int>(height);
+                next->max_pixels=s.pixel_limit;next->thread_count=2;next->thread_type=FF_THREAD_SLICE;
+                next->err_recognition=AV_EF_EXPLODE;next->flags|=AV_CODEC_FLAG_COPY_OPAQUE;
+                if(s.stats.backend==DecoderBackend::V4l2){
+                    next->coded_width=next->width;next->coded_height=next->height;
+                    next->pix_fmt=AV_PIX_FMT_NV12;
+                    // PTS is an ordinal in this client, not a server/OpenXR clock. A
+                    // nonzero timebase is required by the V4L2 timeval conversion.
+                    next->pkt_timebase={1,1000000};
+                    next->thread_count=1;next->thread_type=0;
+                }
+                ffcheck(avcodec_open2(next.get(),decoder,nullptr),s.stats.backend==DecoderBackend::V4l2?
+                        "v4l2_decoder_open_failed":"software_decoder_open_failed");
+                s.codec=std::move(next);
+            }
+        };
+        const auto fallback=[&]{
+            s.codec.reset();s.hevc.reset();s.output.clear();
+            s.stats.backend=DecoderBackend::Software;
+            open();++s.stats.software_fallbacks;
+        };
+        if(s.software_pending&&same)fallback();
+        else try{open();}
+        catch(const VideoDecodeError& error){
+            if(!s.can_fallback(code,width,height)||!s.device_failure(error))throw;
+            fallback();
         }
+        s.software_pending=false;
         s.config_codec=code;s.config_width=width;s.config_height=height;
         s.source_stamps.clear();
         s.sequence.reset();s.h264_sequence.reset();s.h264_started=s.hevc_started=false;s.sequence_pending=s.keyframe_request=false;
@@ -98,7 +113,7 @@ void VideoDecoder::submit(const std::uint8_t* data,std::size_t size,std::uint64_
         const auto epoch=s.demand?(original_output_epoch?*original_output_epoch:s.demand()):0;
         VideoColorInfo color;
         std::vector<std::uint8_t> restarted_packet;
-        if(s.stats.backend==DecoderBackend::V4l2&&s.config_codec==1){
+        if((s.automatic||s.stats.backend==DecoderBackend::V4l2)&&s.config_codec==1){
             const auto inspection=s.h264_sequence.inspect_packet(data,size);
             require(inspection.valid,"invalid_h264_annexb_sequence");
             if(inspection.has_active_color)color=inspection.active_color;
@@ -131,7 +146,7 @@ void VideoDecoder::submit(const std::uint8_t* data,std::size_t size,std::uint64_
                 s.h264_started=true;s.sequence_pending=s.keyframe_request=false;
                 data=restarted_packet.data();size=restarted_packet.size();
             }
-        }else if(s.stats.backend==DecoderBackend::V4l2){
+        }else if(s.automatic||s.stats.backend==DecoderBackend::V4l2){
             const auto inspection=s.sequence.inspect_packet(data,size);
             require(inspection.valid,"invalid_hevc_annexb_sequence");
             if(inspection.has_active_color)color=inspection.active_color;
@@ -198,7 +213,7 @@ void VideoDecoder::deactivate(){
     s.frame.reset();s.packet.reset();s.codec.reset();s.hevc.reset();
     s.source_stamps.clear();
     s.sequence.reset();s.h264_sequence.reset();s.h264_started=s.hevc_started=false;s.sequence_pending=s.keyframe_request=false;
-    s.hardware_recovery_pending=false;s.busy_recoveries_in_configuration=0;
+    s.hardware_recovery_pending=s.software_pending=false;s.busy_recoveries_in_configuration=0;
     s.converter.reset();
     s.config_codec=s.config_width=s.config_height=0;s.decoder_eof=false;
     s.output.clear();

@@ -49,7 +49,8 @@ ViewerOptions options(int argc,char** argv){
             if(parsed.ec!=std::errc{} || parsed.ptr!=end || result.session.seconds>3600)throw std::runtime_error("duration_out_of_range");
             seconds_set=true;
         }else if(key=="--decoder" && !backend_set){
-            if(std::strcmp(value,"software")==0)result.backend=surfxr::DecoderBackend::Software;
+            if(std::strcmp(value,"auto")==0)result.backend=surfxr::DecoderBackend::Auto;
+            else if(std::strcmp(value,"software")==0)result.backend=surfxr::DecoderBackend::Software;
             else if(std::strcmp(value,"v4l2")==0)result.backend=surfxr::DecoderBackend::V4l2;
             else throw std::runtime_error("invalid_decoder_backend");
             backend_set=true;

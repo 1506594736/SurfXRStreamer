@@ -19,7 +19,7 @@ void ReceiverWorker::run(){
     const bool desktop_gpu=!desktop_nv12||std::string_view(desktop_nv12)!="0";
     const auto* vr_nv12=std::getenv("SURFXR_VR_NV12");
     const bool vr_gpu=!vr_nv12||std::string_view(vr_nv12)!="0";
-    surfxr::StereoSplitter stereo_splitter(opts.backend==surfxr::DecoderBackend::V4l2?display.rgba_frame_allocator():surfxr::RgbaFrameAllocator{});
+    surfxr::StereoSplitter stereo_splitter(opts.backend!=surfxr::DecoderBackend::Software?display.rgba_frame_allocator():surfxr::RgbaFrameAllocator{});
     // Cadence belongs to each encoded stream, including both focus streams.
     std::array<surfxr::MediaCadence,vr_stream_capacity> vr_packet_cadence;
     std::chrono::steady_clock::time_point next_decode_sample{};
@@ -151,10 +151,10 @@ void ReceiverWorker::run(){
                 // Bounded parallel color conversion keeps the media
                 // receiver from serializing full-resolution CPU work.
                 if(!videos[id])videos[id]=std::make_unique<surfxr::VideoDecoder>(slots[id],opts.backend,
-                    [&,id](std::shared_ptr<const surfxr::VideoFrame>){vr.desktop_decoded(id);},opts.backend==surfxr::DecoderBackend::V4l2?4u:1u,
-                    opts.backend==surfxr::DecoderBackend::V4l2?display.rgba_frame_allocator():surfxr::RgbaFrameAllocator{},
+                    [&,id](std::shared_ptr<const surfxr::VideoFrame>){vr.desktop_decoded(id);},opts.backend!=surfxr::DecoderBackend::Software?4u:1u,
+                    opts.backend!=surfxr::DecoderBackend::Software?display.rgba_frame_allocator():surfxr::RgbaFrameAllocator{},
                     desktop_demand.enabled()?surfxr::VideoDecoder::FrameDemand{[&,id]{return desktop_demand.epoch(id);}}:surfxr::VideoDecoder::FrameDemand{},surfxr::DecoderFrameLayout::Single,
-                    desktop_gpu&&opts.backend==surfxr::DecoderBackend::V4l2?display.nv12_frame_allocator():surfxr::Nv12FrameAllocator{});
+                    desktop_gpu&&opts.backend!=surfxr::DecoderBackend::Software?display.nv12_frame_allocator():surfxr::Nv12FrameAllocator{});
                 try{videos[id]->configure(stream.codec,stream.width,stream.height);}
                 catch(const surfxr::VideoDecodeError& error){result.worker_error=error.what();throw;}
                 available[id].store(true,std::memory_order_release);
@@ -192,11 +192,11 @@ void ReceiverWorker::run(){
                             else{const auto eyes=stereo_splitter.split(std::move(frame));if(eyes[0]){vr.decoded(0,eyes[0]);vr.decoded(1,eyes[1]);}}
                             
                         },
-                        opts.backend==surfxr::DecoderBackend::V4l2?4u:1u,
-                        opts.backend==surfxr::DecoderBackend::V4l2?display.rgba_frame_allocator():surfxr::RgbaFrameAllocator{},
+                        opts.backend!=surfxr::DecoderBackend::Software?4u:1u,
+                        opts.backend!=surfxr::DecoderBackend::Software?display.rgba_frame_allocator():surfxr::RgbaFrameAllocator{},
                         [&]{return vr.frame_demand_epoch();},
                         surfxr::DecoderFrameLayout::PackedStereo,
-                        vr_gpu&&opts.backend==surfxr::DecoderBackend::V4l2?display.nv12_frame_allocator():surfxr::Nv12FrameAllocator{});
+                        vr_gpu&&opts.backend!=surfxr::DecoderBackend::Software?display.nv12_frame_allocator():surfxr::Nv12FrameAllocator{});
                     vr_videos[id]->configure(configuration.codec,stream.width,stream.height);
                 }
                 vr_configured=true;

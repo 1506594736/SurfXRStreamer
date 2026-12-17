@@ -339,7 +339,7 @@
 {"surfxr discovery succeeded, but the streaming tcp connection did not open before its deadline.", "已找到电脑，但未能及时建立 TCP 串流连接。"},
 {"check pc firewall access for surfxr dashboard and that the selected pc ip is reachable from this link.", "检查电脑端防火墙及当前网络是否能访问电脑 IP。"},
 {"hardware codec unsupported", "不支持该硬件解码格式"},
-{"the incoming codec is not supported by this frame hardware decoder; no software fallback is enabled.", "当前头显硬件无法解码此格式，软件解码未启用。"},
+{"automatic recovery supports h.264 and 8-bit hevc only.", "自动恢复仅支持 H.264 和 8 位 HEVC。"},
 {"select h.264 or hevc 8-bit in surfxr dashboard, then reconnect.", "在电脑端选择 H.264 或 8 位 HEVC 后重新连接。"},
 {"hardware decoder unavailable", "硬件解码器不可用"},
 {"the requested v4l2 hardware decoder is unavailable on frame.", "头显无法使用 V4L2 硬件解码器。"},

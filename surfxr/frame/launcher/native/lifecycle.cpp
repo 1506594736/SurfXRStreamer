@@ -31,7 +31,7 @@ void Controller::launch(Json data, Json effective, const std::string& mode, bool
   { Lock viewer(paths_.runtime/"viewer.lock"); } // Reject manually owned viewers before replacing their progress file.
   fs::remove(paths_.runtime / "viewer-status.json");
   const auto host = effective["host"].text(), local = effective["local_address"].text();
-  std::vector<std::string> args = {paths_.viewer.string(), "--host", host, "--seconds", "0", "--decoder", "v4l2", "--cpu-affinity", "available", "--status-file", (paths_.runtime/"viewer-status.json").string()};
+  std::vector<std::string> args = {paths_.viewer.string(), "--host", host, "--seconds", "0", "--decoder", "auto", "--cpu-affinity", "available", "--status-file", (paths_.runtime/"viewer-status.json").string()};
   if (!local.empty()) { args.push_back("--local-address"); args.push_back(local); }
   {
     args.insert(args.end(), {"--backend", "surfxr", "--surfxr-version", data["surfxr"]["version"].text()});
