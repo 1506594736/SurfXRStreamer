@@ -1,4 +1,5 @@
 mod about;
+mod auto_quality;
 mod devices;
 mod surfxr_settings;
 mod gaze_settings;

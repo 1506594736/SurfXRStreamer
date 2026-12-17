@@ -1,4 +1,8 @@
 {
+  "Auto quality": "自动画质建议",
+  "Apply recommended quality": "应用推荐画质",
+  "Auto quality needs recent VR frames. Start streaming and return here.": "请先开始 VR 串流，再回到这里查看自动画质建议。",
+  "Based on rendering, encoding and estimated network time. Applies a fixed bitrate. Save your game before restarting SteamVR.": "根据渲染、编码和估算的网络耗时选档。应用后使用固定码率，重启 SteamVR 前请先保存游戏。",
   "Tip": "提示",
   "Less": "收起",
   "Cursor priority when both move": "鼠标和手柄同时移动时的优先方",

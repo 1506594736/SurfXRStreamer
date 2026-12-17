@@ -146,9 +146,10 @@ impl Dashboard {
                     self.notification_bar
                         .push_notification(log_event, event.from_dashboard);
                 }
-                EventType::GraphStatistics(graph_statistics) => self
-                    .statistics_tab
-                    .update_graph_statistics(graph_statistics),
+                EventType::GraphStatistics(graph_statistics) => {
+                    self.settings_tab.observe_quality(&graph_statistics);
+                    self.statistics_tab.update_graph_statistics(graph_statistics);
+                }
                 EventType::StatisticsSummary(statistics) => {
                     self.statistics_tab.update_statistics(statistics)
                 }

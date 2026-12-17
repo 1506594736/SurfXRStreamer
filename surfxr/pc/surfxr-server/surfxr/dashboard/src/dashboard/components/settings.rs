@@ -30,6 +30,7 @@ pub struct SettingsTab {
     selected_top_tab_id: String,
     page: usize,
     quick_page: usize,
+    auto_quality: super::auto_quality::AutoQuality,
     extended: super::surfxr_settings::SurfXrSettings,
     gaze: super::gaze_settings::GazeSettings,
     bitrate: super::surfxr_settings::Group,
@@ -145,6 +146,7 @@ impl SettingsTab {
             ),
             eye_face_tracking_preset: PresetControl::new(builtin_schema::eye_face_tracking_schema()),
             top_level_entries,
+            auto_quality: Default::default(),
             session_settings_json: None,
             last_update_instant: Instant::now(),
         }
@@ -172,6 +174,10 @@ impl SettingsTab {
             .update_session_settings(&settings_json);
 
         self.session_settings_json = Some(settings_json);
+    }
+
+    pub fn observe_quality(&mut self, sample: &surfxr_events::GraphStatistics) {
+        self.auto_quality.observe(sample);
     }
 
     pub fn open_desktop(&mut self) {
@@ -247,7 +253,9 @@ impl SettingsTab {
                     crate::desktop_service::startup_ui(ui);
                     path_value_pairs.extend(self.logging.ui(ui, self.session_settings_json.as_mut().unwrap()));
                 }
-                if self.quick_page==0 {ui.add(eframe::egui::Label::new(crate::i18n::tr("SurfXR syncs resolution, refresh rate and bitrate with the connected headset. The latest edit wins. Resolution or refresh changes are saved; restart SteamVR manually to apply.")).wrap());}
+                if self.quick_page==0 {
+                    path_value_pairs.extend(self.auto_quality.ui(ui));
+                    ui.add(eframe::egui::Label::new(crate::i18n::tr("SurfXR syncs resolution, refresh rate and bitrate with the connected headset. The latest edit wins. Resolution or refresh changes are saved; restart SteamVR manually to apply.")).wrap());}
 
                 for (index, (title, presets)) in [
                     ("Picture & performance", vec![
