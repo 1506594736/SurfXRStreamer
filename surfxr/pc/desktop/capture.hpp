@@ -35,7 +35,9 @@ private:
 struct Encoded {Bytes bytes;bool idr=false;std::uint64_t timestamp=0;};
 class Encoder {
 public:
-    Encoder(Capture&,unsigned fps,unsigned bitrate);
+    Encoder(Capture&,unsigned fps,unsigned bitrate,bool h264_only=false);
+    unsigned codec()const{return codec_->codec_id==AV_CODEC_ID_H264?1u:2u;}
+    const char* name()const{return codec_->codec->name;}
     ~Encoder();
     Bytes configuration()const;
     Encoded encode(Capture&,bool idr,std::uint64_t timestamp);
@@ -46,6 +48,7 @@ private:
     Com<ID3D11Texture2D> staging_;
     SwsContext* conversion_=nullptr;
     std::deque<std::pair<std::int64_t,std::uint64_t>> pending_;
+    void open(Capture&,unsigned,unsigned,bool,bool);
     void close()noexcept;
 };
 }

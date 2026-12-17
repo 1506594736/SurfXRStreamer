@@ -159,6 +159,7 @@ VideoEncoderAMF::MakePreprocessor(amf::AMF_SURFACE_FORMAT inputFormat, int width
 void VideoEncoderAMF::Initialize() {
     Debug("Initializing VideoEncoderAMF.\n");
     AMF_THROW_IF(g_AMFFactory.Init());
+    m_factoryInitialized = true;
 
     AMF_THROW_IF(g_AMFFactory.GetFactory()->CreateContext(&m_amfContext));
     AMF_THROW_IF(m_amfContext->InitDX11(m_d3dRender->GetDevice()));
@@ -201,16 +202,18 @@ void VideoEncoderAMF::Shutdown() {
     Debug("Shutting down VideoEncoderAMF.\n");
 
     delete m_pipeline;
+    m_pipeline = nullptr;
 
     for (auto& component : m_amfComponents) {
         component->Terminate();
     }
     m_amfComponents.clear();
 
-    m_amfContext->Terminate();
+    if (m_amfContext) m_amfContext->Terminate();
     m_amfContext = NULL;
 
-    g_AMFFactory.Terminate();
+    if (m_factoryInitialized) g_AMFFactory.Terminate();
+    m_factoryInitialized = false;
 
     if (fpOut) {
         fpOut.close();

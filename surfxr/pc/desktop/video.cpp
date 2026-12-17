@@ -16,9 +16,10 @@ struct Output {
     Output(unsigned monitor,const Options& o){
         auto phase=Clock::now();capture=std::make_unique<Capture>(monitor);report_duration("desktop_capture_start_ms",phase);
         phase=Clock::now();encoder=std::make_unique<Encoder>(*capture,o.fps,o.bitrate);report_duration("desktop_encoder_start_ms",phase);
+        report_event("desktop_encoder_selected",encoder->codec(),EVENTLOG_INFORMATION_TYPE,encoder->name());
     }
 };
-Bytes mono_config(Encoder& e){Writer w(true);w.integer(1,4);w.integer(1,4);w.blob(e.configuration());w.string("");return w.bytes;}
+Bytes mono_config(Encoder& e){Writer w(true);w.integer(1,4);w.integer(e.codec()-1,4);w.blob(e.configuration());w.string("");return w.bytes;}
 }
 void video_worker(const Options& o,Control& control,Socket media,sockaddr_in peer,const Key& key,State& state,bool multi){
     const auto com=CoInitializeEx(nullptr,COINIT_MULTITHREADED);
@@ -42,7 +43,7 @@ void video_worker(const Options& o,Control& control,Socket media,sockaddr_in pee
             const auto n=sendto(media.value,reinterpret_cast<const char*>(record.data()),static_cast<int>(record.size()),0,reinterpret_cast<const sockaddr*>(&peer),sizeof(peer));require(n==static_cast<int>(record.size()),"desktop_video_send_failed");
         },!o.embedded);
         const auto publish=[&](bool send){
-            current.streams.clear();for(auto& output:outputs){current.streams.push_back({output->capture->display(),2,output->encoder->configuration()});output->idr=true;}
+            current.streams.clear();for(auto& output:outputs){current.streams.push_back({output->capture->display(),output->encoder->codec(),output->encoder->configuration()});output->idr=true;}
             if(send){if(multi)control.send(layout(current));else control.send(mono_config(*outputs.front()->encoder));}
             {std::lock_guard<std::mutex> lock(state.mutex);state.layout=current;state.initialized=true;state.ready.notify_one();}
             metrics.reset(current.generation);

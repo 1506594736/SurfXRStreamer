@@ -1,3 +1,4 @@
+#include "SURFXR-common/packet_types.h"
 #include <winsock2.h>
 #include "FrameWorkerParent.h"
 #include "FrameWorkerStats.h"
@@ -56,19 +57,41 @@ int encode(frame_worker::Shared& shared, HANDLE wake) {
     inherit_gpu_scheduling(shared, render->GetDevice());
     Mailbox mailbox(shared, render->GetDevice());
     std::shared_ptr<VideoEncoder> encoder;
-    switch (backend(render->GetDevice())) {
-    case Backend::Nvenc:
-        encoder = std::make_shared<VideoEncoderNVENC>(render, shared.width, shared.height);
-        break;
-    case Backend::Amf:
-        encoder = std::make_shared<VideoEncoderAMF>(render, shared.width, shared.height);
-        break;
-    case Backend::Vpl:
-        encoder = std::make_shared<VideoEncoderVPL>(render, shared.width, shared.height);
-        break;
-    default: throw std::runtime_error("Unsupported Frame worker GPU");
+    const auto gpu = backend(render->GetDevice());
+    const auto start = [&] {
+        switch (gpu) {
+        case Backend::Nvenc:
+            encoder = std::make_shared<VideoEncoderNVENC>(render, shared.width, shared.height);
+            break;
+        case Backend::Amf:
+            encoder = std::make_shared<VideoEncoderAMF>(render, shared.width, shared.height);
+            break;
+        case Backend::Vpl:
+            encoder = std::make_shared<VideoEncoderVPL>(render, shared.width, shared.height);
+            break;
+        default: throw std::runtime_error("Unsupported Frame worker GPU");
+        }
+        encoder->Initialize();
+    };
+    try {
+        start();
+    } catch (const std::exception&) {
+        // Only retry before ready. A worker publishes the actual codec with
+        // its first parameter sets. Never reinterpret HDR or 10-bit textures.
+        if (encoder && gpu == Backend::Amf) encoder->Shutdown();
+        encoder.reset();
+        if ((gpu != Backend::Nvenc && gpu != Backend::Amf) ||
+            g_settings.m_codec != SURFXR_CODEC_HEVC || g_settings.m_enableHdr ||
+            g_settings.m_use10bitEncoder || load(shared.stop)) throw;
+        FrameWorkerRelayLog("Frame HEVC initialization failed, retrying H.264", 1);
+        g_settings.m_codec = SURFXR_CODEC_H264;
+        try {
+            start();
+        } catch (...) {
+            if (encoder && gpu == Backend::Amf) encoder->Shutdown();
+            throw;
+        }
     }
-    encoder->Initialize();
     const EncoderThreadScheduling scheduling;
     childControl = shared.control;
     InterlockedExchange(&shared.ready, 1);

@@ -93,7 +93,8 @@ private:
         int bitrateInMbits
     );
     amf::AMFContextPtr m_amfContext;
-    AMFPipelinePtr m_pipeline;
+    AMFPipelinePtr m_pipeline = nullptr;
+    bool m_factoryInitialized = false;
     std::vector<amf::AMFComponentPtr> m_amfComponents;
 
     std::ofstream fpOut;

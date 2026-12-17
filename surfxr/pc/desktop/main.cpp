@@ -62,7 +62,7 @@ int main(int argc,char** argv){
             if(arg=="--color-output"){require(i+1<argc&&color_output.empty(),"desktop_color_output_argument");color_output=argv[++i];require(!color_output.empty(),"desktop_color_output_argument");continue;}
             if(arg=="--list-monitors"){list_monitors=true;continue;}
             if(arg=="--self-test"){o.self_test=true;continue;}if(arg=="--service"){o.service=true;continue;}if(arg=="--agent"){o.agent=true;continue;}if(arg=="--install-service"){o.install=true;continue;}if(arg=="--uninstall-service"){o.uninstall=true;continue;}
-            if(arg=="--help"){std::cout<<"surfxr-desktop --host --dashboard-managed [--bind IPv4] [--port 19950]\nDashboard supplies trusted single-use sessions, permissions, FPS and bitrate. --install-service --dashboard-managed installs the optional SYSTEM host (Administrator); --uninstall-service removes only the service. --self-test is offline. --gpu-self-test checks synthetic GPU encoding; optional --color-output DIRECTORY saves its synthetic HEVC fixture. --ime-probe SECONDS (1..120) reports live candidate capture status/discovery/size without saving pixels or injecting input. --ime-probe-synthetic briefly shows its own cross-process popup and verifies capture/hit testing; no input injection or saved media. Legacy standalone mode: --host --key-file PATH [--fps 60] [--bitrate 40] [--monitor 0]; --generate-key PATH writes its private pairing key.\n";return 0;}
+            if(arg=="--help"){std::cout<<"surfxr-desktop --host --dashboard-managed [--bind IPv4] [--port 19950]\nDashboard supplies trusted single-use sessions, permissions, FPS and bitrate. --install-service --dashboard-managed installs the optional SYSTEM host (Administrator); --uninstall-service removes only the service. --self-test is offline. --gpu-self-test checks synthetic GPU encoding; optional --color-output DIRECTORY saves its synthetic video fixture. --ime-probe SECONDS (1..120) reports live candidate capture status/discovery/size without saving pixels or injecting input. --ime-probe-synthetic briefly shows its own cross-process popup and verifies capture/hit testing; no input injection or saved media. Legacy standalone mode: --host --key-file PATH [--fps 60] [--bitrate 40] [--monitor 0]; --generate-key PATH writes its private pairing key.\n";return 0;}
             require(i+1<argc,"desktop_missing_option_value");const char* value=argv[++i];
             if(arg=="--ime-probe"){ime_seconds=number(value,1,120);continue;}
             if(arg=="--key-file")o.key_file=value;else if(arg=="--stop-event")o.stop_event=value;else if(arg=="--bind")o.bind=value;else if(arg=="--port")o.port=number(value,1024,65533);else if(arg=="--fps")o.fps=number(value,30,144);else if(arg=="--bitrate")o.bitrate=number(value,1,200);else if(arg=="--monitor")o.monitor=number(value,0,15);else if(arg=="--generate-key")generate=value;else fail("desktop_unknown_option");
@@ -87,8 +87,18 @@ int main(int argc,char** argv){
                     ++received;
                 }
                 require(received==3,"desktop_gpu_output_starved");}
-            const auto checked_outputs=captures.size();encoders.clear();captures.clear();desktop_color_self_test(o.monitor,color_output);
-            std::cout<<"D3D11 synthetic textures -> hardware HEVC: "<<checked_outputs<<" simultaneous outputs, 3 frames each and decoder configurations passed. No desktop pixels, network or input injection.\n";return 0;
+            const auto checked_outputs=captures.size();encoders.clear();captures.clear();
+            {
+                Capture fixture(o.monitor,true,1280,720);
+                Encoder fallback(fixture,60,30,true);
+                require(fallback.codec()==1&&!fallback.configuration().empty(),"desktop_h264_configuration");
+                bool key=false;
+                for(unsigned i=0;i<6&&!key;++i)key=fallback.encode(fixture,i==0,i+1).idr;
+                require(key,"desktop_h264_keyframe");
+                std::cout<<"Compatibility encoder: "<<fallback.name()<<" passed.\n";
+            }
+            desktop_color_self_test(o.monitor,color_output);
+            std::cout<<"D3D11 synthetic textures -> hardware video: "<<checked_outputs<<" simultaneous outputs, 3 frames each and decoder configurations passed. No desktop pixels, network or input injection.\n";return 0;
         }
         if(!generate.empty()){
             require(!std::filesystem::exists(generate),"desktop_key_already_exists");PSECURITY_DESCRIPTOR security=nullptr;require(ConvertStringSecurityDescriptorToSecurityDescriptorW(L"D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;OW)",SDDL_REVISION_1,&security,nullptr),"desktop_key_acl_failed");SECURITY_ATTRIBUTES attributes{sizeof(attributes),security,FALSE};

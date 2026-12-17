@@ -21,9 +21,9 @@ struct Decoder {
     SwsContext* scaler=nullptr;
     ~Decoder(){sws_freeContext(scaler);av_packet_free(&packet);av_frame_free(&frame);avcodec_free_context(&context);}
 };
-void verify(const Bytes& configuration,const std::vector<Bytes>& packets){
+void verify(unsigned codec,const Bytes& configuration,const std::vector<Bytes>& packets){
     Decoder decoder;
-    decoder.context=avcodec_alloc_context3(avcodec_find_decoder(AV_CODEC_ID_HEVC));
+    decoder.context=avcodec_alloc_context3(avcodec_find_decoder(codec==1?AV_CODEC_ID_H264:AV_CODEC_ID_HEVC));
     require(decoder.context&&decoder.frame&&decoder.packet,"desktop_color_decoder_allocation");
     decoder.context->extradata=static_cast<std::uint8_t*>(av_mallocz(configuration.size()+AV_INPUT_BUFFER_PADDING_SIZE));
     require(decoder.context->extradata,"desktop_color_configuration_allocation");
@@ -51,7 +51,7 @@ void verify(const Bytes& configuration,const std::vector<Bytes>& packets){
             int strides[]{int(width*4),0,0,0};
             require(sws_scale(decoder.scaler,frame.data,frame.linesize,0,height,planes,strides)==int(height),
                 "desktop_color_conversion_rows");
-            std::cout<<"{\"desktop_hevc_frame\":"<<frames<<",\"matrix\":"<<frame.colorspace
+            std::cout<<"{\"desktop_decoded_frame\":"<<frames<<",\"matrix\":"<<frame.colorspace
                 <<",\"range\":"<<frame.color_range<<",\"transfer\":"<<frame.color_trc<<",\"patches\":[";
             for(unsigned bar=0;bar<colors.size();++bar){
                 if(bar)std::cout<<',';std::cout<<'[';
@@ -104,12 +104,12 @@ void desktop_color_self_test(unsigned monitor,const std::string& output_director
     require(packets.size()==4,"desktop_color_output_starved");
     if(!output_directory.empty()){
         std::filesystem::create_directories(output_directory);
-        const auto path=std::filesystem::path(output_directory)/"desktop-bars.hevc";
+        const auto path=std::filesystem::path(output_directory)/(encoder.codec()==1?"desktop-bars.h264":"desktop-bars.hevc");
         std::ofstream output(path,std::ios::binary);require(bool(output),"desktop_color_fixture_open");
         output.write(reinterpret_cast<const char*>(configuration.data()),configuration.size());
         for(const auto& packet:packets)output.write(reinterpret_cast<const char*>(packet.data()),packet.size());
         output.close();require(bool(output),"desktop_color_fixture_write");
     }
-    verify(configuration,packets);
+    verify(encoder.codec(),configuration,packets);
 }
 }
