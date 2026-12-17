@@ -1,4 +1,9 @@
 {
+  "Find Frame": "查找头显",
+  "Last paired": "上次配对",
+  "Recently seen (verify before installing)": "最近发现（请核对设备后再安装）",
+  "Enter the IP shown on Frame, or use Find PCs on a Frame already running SurfXR.": "请填写头显显示的 IP 地址。已安装 SurfXR 的头显也可点击“查找电脑”。",
+  "Paired headset addresses": "已配对的头显地址",
   "1. Prepare your Windows PC": "1. 准备 Windows 电脑",
   "2. Set up Steam Frame": "2. 设置 Steam Frame",
   "Update your graphics driver. Install Steam and SteamVR to play PC VR games.": "请更新显卡驱动。玩电脑 VR 游戏还需安装 Steam 和 SteamVR。",

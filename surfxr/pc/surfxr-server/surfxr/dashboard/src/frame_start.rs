@@ -84,6 +84,7 @@ fn serve(
                 };
                 let bytes = &query[..size];
                 if let Some(reply) = frame_discovery_reply(bytes, CONTROL_PORT) {
+                    crate::frame_installer::seen(peer.ip());
                     socket.send_to(&reply, peer).ok();
                     continue;
                 }

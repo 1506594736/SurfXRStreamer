@@ -44,8 +44,9 @@ impl FrameInstaller {
         ui.heading(tr("Steam Frame client"));
         ui.label(tr("Enable developer mode and SSH on Frame. Use the same network as this PC or the 6 GHz direct link."));
         ui.add_enabled_ui(!self.busy(), |ui| {
+            let mut changed = self.suggestions.ui(ui, &mut self.target, &mut self.direct);
             ui.label(tr("Headset IP or hostname"));
-            let mut changed = ui.add(egui::TextEdit::singleline(&mut self.target)
+            changed |= ui.add(egui::TextEdit::singleline(&mut self.target)
                 .hint_text("192.168.1.50").desired_width(300.0)).changed();
             let target = destination(&self.target);
             if let Some(login) = &target {

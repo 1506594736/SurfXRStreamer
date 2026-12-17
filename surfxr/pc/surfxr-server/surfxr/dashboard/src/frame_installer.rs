@@ -1,5 +1,7 @@
 //! UI adapter for the existing release installer. No alternate transport or installation logic.
 mod guided;
+mod nearby;
+pub(crate) use nearby::seen;
 use guided::destination;
 use std::{path::{Path, PathBuf}, process::{Command, Stdio}, sync::mpsc};
 
@@ -7,6 +9,7 @@ use crate::dashboard::ServerRequest;
 use surfxr_packets::ClientConnectionsAction;
 
 pub struct FrameInstaller {
+    suggestions: nearby::Suggestions,
     target: String,
     bundled: Option<String>,
     release: String,
@@ -16,7 +19,7 @@ pub struct FrameInstaller {
     uninstall: bool,
     confirm_uninstall: bool,
     pending: Option<mpsc::Receiver<Result<String, String>>>,
-    awaiting_trust: Option<(String, std::time::Instant)>,
+    awaiting_trust: Option<(String, std::net::IpAddr, std::time::Instant)>,
     transcript: String,
 }
 
@@ -76,12 +79,12 @@ impl FrameInstaller {
             .unwrap_or_default();
         let bundled = release.join("release-manifest.json").is_file()
             .then(|| release.to_string_lossy().into_owned());
-        Self { target: String::new(), release: bundled.clone().unwrap_or_default(), bundled,
+        Self { suggestions: nearby::Suggestions::load(), target: String::new(), release: bundled.clone().unwrap_or_default(), bundled,
             direct: false, result: String::new(), plan: false, uninstall: false, confirm_uninstall: false, pending: None, awaiting_trust: None, transcript: String::new() }
     }
 
     pub fn poll(&mut self) -> Vec<ServerRequest> {
-        if self.awaiting_trust.as_ref().is_some_and(|(_, start)| start.elapsed().as_secs() >= 10) {
+        if self.awaiting_trust.as_ref().is_some_and(|(_, _, start)| start.elapsed().as_secs() >= 10) {
             self.awaiting_trust = None;
             self.result = crate::i18n::tr("Installation completed, but pairing was not confirmed. Retry installation or trust this Frame in Devices.");
         }
@@ -98,7 +101,7 @@ impl FrameInstaller {
                 Ok((hostname, ip)) => {
                     self.result = crate::i18n::tr("Installation complete. Saving Frame pairing...");
                     self.transcript = output.lines().filter(|line| !line.starts_with("SURFXR_PAIR_ID ")).collect::<Vec<_>>().join("\n");
-                    self.awaiting_trust = Some((hostname.clone(), std::time::Instant::now()));
+                    self.awaiting_trust = Some((hostname.clone(), ip, std::time::Instant::now()));
                     vec![ServerRequest::UpdateClientList { hostname: hostname.clone(),
                         action: ClientConnectionsAction::AddIfMissing { trusted: true, manual_ips: vec![ip] } },
                         ServerRequest::UpdateClientList { hostname, action: ClientConnectionsAction::Trust },
@@ -111,8 +114,10 @@ impl FrameInstaller {
     }
     pub fn busy(&self) -> bool { self.pending.is_some() || self.awaiting_trust.is_some() }
     pub fn update_session(&mut self, session: &surfxr_session::SessionConfig) {
-        if self.awaiting_trust.as_ref().is_some_and(|(name, _)|
-            session.client_connections.get(name).is_some_and(|client| client.trusted)) {
+        self.suggestions.paired(session);
+        if let Some((name, ip, _)) = &self.awaiting_trust
+            && session.client_connections.get(name).is_some_and(|client| client.trusted) {
+            self.suggestions.confirmed(name.clone(), *ip, self.direct);
             self.result = crate::i18n::tr("Frame is installed and paired. Choose Desktop or SteamVR on Frame.");
             self.awaiting_trust = None;
         }
