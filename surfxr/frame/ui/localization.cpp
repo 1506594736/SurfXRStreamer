@@ -25,6 +25,7 @@ std::string translate(std::string_view text) {
     if(system_language()!=Language::Chinese)return std::string(text);
     static const std::unordered_map<std::string,std::string> catalog={
 #include "translations_zh.hpp"
+#include "interface_zh.hpp"
     };
     if(const auto found=catalog.find(normalized(text));found!=catalog.end())return found->second;
     constexpr std::string_view stopped="The viewer stopped during ";

@@ -12,6 +12,25 @@ using namespace surfxr::ui_detail;
 
 namespace surfxr {
 namespace {
+using Rgba=std::array<std::uint8_t,4>;
+constexpr Rgba base{10,16,27,255},panel{22,33,49,255},keycap{39,54,76,255};
+constexpr Rgba mint{94,240,209,255},sky{168,189,255,255},white{241,248,255,255};
+constexpr Rgba quiet{167,188,214,255},faint{131,149,172,255},focus{139,222,255,255};
+
+// Scanline rounded corners. Leave the existing texture stride and hit rectangles intact.
+void tile(std::uint8_t* pixels,unsigned w,unsigned h,unsigned stride,unsigned x,unsigned y,
+          unsigned width,unsigned height,Rgba tint,unsigned radius=16){
+    if(!pixels||x>=w||y>=h||stride<std::uint64_t{w}*4)return;
+    width=std::min(w-x,width);height=std::min(h-y,height);
+    const unsigned r=std::min({radius,width/2,height/2});
+    ui_fill(pixels,w,h,stride,x,y+r,width,height-2*r,tint);
+    for(unsigned dy=0;dy<r;++dy){
+        const double d=r-dy-.5;
+        const auto inset=unsigned(r-std::sqrt(r*r-d*d)+.5);
+        for(auto row:{y+dy,y+height-1-dy})
+            ui_fill(pixels,w,h,stride,x+inset,row,width-2*inset,1,tint);
+    }
+}
 const char* arrow_glyph(const std::string& text){
     if(text=="↑")return "00100" "01110" "10101" "00100" "00100" "00100" "00100";
     if(text=="↓")return "00100" "00100" "00100" "00100" "10101" "01110" "00100";
@@ -144,28 +163,36 @@ void ui_text_centered(std::uint8_t* pixels,unsigned w,unsigned h,unsigned stride
         rw>size.width?(rw-size.width)/2:0,rh>size.height?(rh-size.height)/2:0,text,scale,color);
 }
 void VrUiModel::raster_keyboard(std::uint8_t* pixels,unsigned w,unsigned h,unsigned stride) const {
+    const PanelText panel_font;
     if(settings_visible_){raster_settings(pixels,w,h,stride);return;}
-    ui_fill(pixels,w,h,stride,0,0,w,h,{12,20,31,255});
+    ui_fill(pixels,w,h,stride,0,0,w,h,base);
     for(const auto& k:keys_){
         bool hover=false;for(const auto& hit:hits_)hover|=hit.valid&&hit.region==UiHitRegion::Keyboard&&hit.u>=k.x&&hit.u<=k.x+k.width&&hit.v>=k.y&&hit.v<=k.y+k.height;
         bool active=k.command>=6&&k.command<=8&&keyboard_binding_==static_cast<unsigned>(k.command-6);active|=k.modifier&&std::find(held_modifiers_.begin(),held_modifiers_.end(),k.key)!=held_modifiers_.end();if(k.command>=100&&k.command<200){const auto& p=panels_.at(static_cast<std::size_t>(k.command-100));active=p.visible&&p.available;}
         active|=k.command==9&&system_capture_active_;active|=k.command==12&&shortcut_edit_;
         const bool disabled=(k.command==11&&input_preferences_.input_shortcuts.size()>=kMaxKeyboardShortcuts)||(k.command==16&&shortcut_offset_==0)||(k.command==17&&shortcut_offset_+3>=input_preferences_.input_shortcuts.size())||(k.command==13&&!valid_keyboard_shortcut(shortcut_draft_))||(k.command==9&&!system_capture_active_&&!system_capture_available_)||(k.command>=100&&k.command<200&&!capture_status_.supported);
-        const auto color=!disabled&&hover?std::array<std::uint8_t,4>{30,144,196,255}:(active?std::array<std::uint8_t,4>{38,98,122,255}:std::array<std::uint8_t,4>{38,49,67,255});
+        const bool primary=k.key==UiKey::Enter||k.command==13;
+        const bool typing=(k.key>=UiKey::A&&k.key<=UiKey::Digit9)||k.key==UiKey::Space;
+        const bool pointed=hover&&!disabled;
+        const Rgba color=pointed?focus:disabled?panel:active?mint:primary?sky:typing?keycap:Rgba{29,42,62,255};
         const auto x=static_cast<unsigned>(k.x*w),y=static_cast<unsigned>(k.y*h),kw=static_cast<unsigned>(k.width*w),kh=static_cast<unsigned>(k.height*h);
-        ui_fill(pixels,w,h,stride,x,y,kw,kh,color);auto label=k.label;
+        tile(pixels,w,h,stride,x,y,kw,kh,color,12);
+        auto label=k.label;
         if(shortcut_recording()&&k.command==10)label=shortcut_label(shortcut_draft_);
         if(shortcut_recording()&&k.command==0&&k.key!=UiKey::None){
             const auto code=static_cast<std::uint16_t>(ui_scan_code(k.key));
-            if(std::find(shortcut_draft_.begin(),shortcut_draft_.end(),code)!=shortcut_draft_.end())ui_fill(pixels,w,h,stride,x,y,kw,kh,{38,98,122,255});
+            if(std::find(shortcut_draft_.begin(),shortcut_draft_.end(),code)!=shortcut_draft_.end()){
+                active=true;tile(pixels,w,h,stride,x,y,kw,kh,mint,12);
+            }
         }
         if(k.key==UiKey::Shortcut)label=shortcut_label(input_preferences_.input_shortcuts.at(k.command-200));
         if(k.command>=100&&k.command<200&&capture_status_.supported&&panels_.at(k.command-100).source_id<4&&((capture_status_.requested^capture_status_.accepted)&(1u<<panels_.at(k.command-100).source_id)))label=i18n::translate(label)+"...";
-        ui_text_centered(pixels,w,h,stride,x,y,kw,kh,label,4,disabled?std::array<std::uint8_t,4>{107,121,139,255}:std::array<std::uint8_t,4>{237,246,255,255});
+        const auto tint=disabled?faint:pointed||active||primary?base:typing?white:quiet;
+        ui_text_centered(pixels,w,h,stride,x,y,kw,kh,label,typing?6:5,tint);
     }
 }
 void VrUiModel::raster_reset_confirmation(std::uint8_t* pixels,unsigned w,unsigned h,unsigned stride) const {
-    ui_fill(pixels,w,h,stride,0,0,w,h,{12,20,31,255});
+    ui_fill(pixels,w,h,stride,0,0,w,h,base);
     const auto text=[&](float x,float y,float width,float height,const std::string& label,unsigned scale){
         ui_text_centered(pixels,w,h,stride,static_cast<unsigned>(x*w),static_cast<unsigned>(y*h),static_cast<unsigned>(width*w),static_cast<unsigned>(height*h),label,scale,{237,246,255,255});
     };
@@ -175,21 +202,21 @@ void VrUiModel::raster_reset_confirmation(std::uint8_t* pixels,unsigned w,unsign
         text(.08f,.40f,.84f,.08f,"KEYBOARD: POSITION, SIZE AND ATTACHMENT",3);
         text(.08f,.49f,.84f,.08f,"SHORTCUTS, IMAGE QUALITY AND CONNECTION ARE KEPT",3);
     }
-    ui_fill(pixels,w,h,stride,static_cast<unsigned>(.26f*w),static_cast<unsigned>(.65f*h),static_cast<unsigned>(.22f*w),static_cast<unsigned>(.12f*h),{38,70,91,255});
-    ui_fill(pixels,w,h,stride,static_cast<unsigned>(.52f*w),static_cast<unsigned>(.65f*h),static_cast<unsigned>(.22f*w),static_cast<unsigned>(.12f*h),{142,55,49,255});
+    tile(pixels,w,h,stride,static_cast<unsigned>(.26f*w),static_cast<unsigned>(.65f*h),static_cast<unsigned>(.22f*w),static_cast<unsigned>(.12f*h),{38,70,91,255});
+    tile(pixels,w,h,stride,static_cast<unsigned>(.52f*w),static_cast<unsigned>(.65f*h),static_cast<unsigned>(.22f*w),static_cast<unsigned>(.12f*h),{142,55,49,255});
     text(.26f,.65f,.22f,.12f,"CANCEL",4);text(.52f,.65f,.22f,.12f,"CONFIRM RESET",4);
 }
 void VrUiModel::raster_settings(std::uint8_t* pixels,unsigned w,unsigned h,unsigned stride) const {
     if(pending_reset_==-1){raster_reset_confirmation(pixels,w,h,stride);return;}
     if(!pixels||stride<std::uint64_t{w}*4)return;
-    ui_fill(pixels,w,h,stride,0,0,w,h,{12,20,31,255});
+    ui_fill(pixels,w,h,stride,0,0,w,h,base);
     bool body=false;
     const unsigned body_top=static_cast<unsigned>(std::ceil(settings_top*h)),body_bottom=static_cast<unsigned>(settings_bottom*h);
     const auto box=[&](float x,float y,float width,float height,std::array<std::uint8_t,4> color){
         const float screen_y=y-(body?settings_scroll_:0);
         const int first=std::max(body?static_cast<int>(body_top):0,static_cast<int>(screen_y*h));
         const int last=std::min(body?static_cast<int>(body_bottom):static_cast<int>(h),static_cast<int>((screen_y+height)*h));
-        if(last>first)ui_fill(pixels,w,h,stride,static_cast<unsigned>(x*w),static_cast<unsigned>(first),static_cast<unsigned>(width*w),static_cast<unsigned>(last-first),color);};
+        if(last>first)tile(pixels,w,h,stride,static_cast<unsigned>(x*w),static_cast<unsigned>(first),static_cast<unsigned>(width*w),static_cast<unsigned>(last-first),color);};
     const auto text=[&](float x,float y,const std::string& label,unsigned size,std::array<std::uint8_t,4> color,float available=0.f){
         if(available>0)while(size>1&&ui_text_size(label,size).width>available*w)--size;
         const int screen_y=static_cast<int>((y-(body?settings_scroll_:0))*h);
@@ -199,21 +226,27 @@ void VrUiModel::raster_settings(std::uint8_t* pixels,unsigned w,unsigned h,unsig
         }else if(screen_y>=0)ui_text(pixels,w,h,stride,static_cast<unsigned>(x*w),static_cast<unsigned>(screen_y),label,size,color);};
     const auto button=[&](float x,float y,float width,float height,const std::string& label,bool enabled,bool selected=false){
         bool hover=false;for(const auto& hit:hits_)hover|=hit.valid&&hit.region==UiHitRegion::Keyboard&&(!body||(hit.v>=settings_top&&hit.v<settings_bottom))&&in_rect(hit.u,hit.v+(body?settings_scroll_:0),x,y,width,height);
-        box(x,y,width,height,selected?std::array<std::uint8_t,4>{31,87,81,255}:!enabled?std::array<std::uint8_t,4>{31,39,50,255}:(hover?std::array<std::uint8_t,4>{30,144,196,255}:std::array<std::uint8_t,4>{38,70,91,255}));
+        const bool launch=label=="START STEAMVR";
+        const bool desktop=label=="SHOW DESKTOP";
+        const bool stop=label=="EXIT STEAMVR"||label=="CANCEL VR";
+        const bool off=selected&&label=="OFF";
+        const bool bright=(selected&&!off)||(enabled&&(hover||launch||desktop));
+        const Rgba fill=hover&&enabled?focus:off?Rgba{68,87,112,255}:selected?mint:!enabled?Rgba{28,39,55,255}:
+                        launch?sky:desktop?mint:stop?Rgba{77,40,53,255}:keycap;
+        box(x,y,width,height,fill);
         const int screen_y=static_cast<int>((y-(body?settings_scroll_:0))*h);
         if(screen_y<0)return;
         const unsigned top=body?body_top:0,bottom=body?body_bottom:h;
         if(static_cast<unsigned>(screen_y)<top||static_cast<unsigned>(screen_y)+height*h>bottom)return;
         ui_text_centered(pixels+std::size_t(top)*stride,w,bottom-top,stride,static_cast<unsigned>(x*w),
-            static_cast<unsigned>(screen_y)-top,static_cast<unsigned>(width*w),static_cast<unsigned>(height*h),label,4,
-            (enabled||selected)?std::array<std::uint8_t,4>{239,247,255,255}:std::array<std::uint8_t,4>{122,139,151,255});
+            static_cast<unsigned>(screen_y)-top,static_cast<unsigned>(width*w),static_cast<unsigned>(height*h),label,
+            label=="+"||label=="-"?7:5,bright?base:off?white:!enabled?faint:stop?Rgba{255,187,175,255}:white);
     };
-    const unsigned title_scale=std::clamp(w/500,1u,4u),label_scale=std::clamp(w/600,1u,3u),value_scale=std::clamp(w/800,1u,2u);
-    text(.025f,.045f,"SETTINGS",title_scale,{235,248,255,255});
+    const unsigned title_scale=std::clamp(w/320,1u,6u),label_scale=std::clamp(w/480,1u,4u),value_scale=std::clamp(w/670,1u,3u);
+    text(.025f,.045f,"SurfXR",title_scale,mint);
     for(unsigned i=0;i<tab_names.size();++i){
         const bool selected=settings_page_==static_cast<UiSettingsPage>(i);
         button(tab_x+tab_step*i,.025f,tab_width,.10f,tab_names[i],true,selected);
-        if(selected)box(tab_x+tab_step*i,.116f,tab_width,.006f,{92,222,179,255});
     }
     button(.70f,.025f,.275f,.10f,"CLOSE SETTINGS",true);
     if(settings_page_==UiSettingsPage::Image){
@@ -224,67 +257,71 @@ void VrUiModel::raster_settings(std::uint8_t* pixels,unsigned w,unsigned h,unsig
             const char* label=row.id==ImageQualityId::DesktopFilter?"DESKTOP FILTER":row.id==ImageQualityId::VrTimewarp?"TIMEWARP":"VR SPATIAL UPSCALING";
             const std::string info=row.id==ImageQualityId::DesktopFilter?(value?"STABLE QUALITY":"OFF / BILINEAR"):(value?"ON":"OFF");
             const char* note=row.id==ImageQualityId::DesktopFilter?"REDUCES SHIMMER ON DISTANT TEXT":row.id==ImageQualityId::VrTimewarp?"ROTATION CORRECTION FOR REPEATED SURFXR FRAMES":"USED ONLY WHEN THE IMAGE NEEDS ENLARGING";
-            box(row.x,row.y,row.width,row.height,{25,37,52,255});
+            box(row.x,row.y,row.width,row.height,panel);
             text(row.x+.012f,row.y+.014f,label,label_scale,{228,238,248,255});
-            text(row.x+.012f,row.y+.054f,note,value_scale,{165,194,216,255});
-            text(row.x+.56f,row.y+.035f,info,label_scale,{125,226,169,255});
-            button(row.x+row.width*.745f,row.y+.012f,row.width*.115f,row.height-.024f,"OFF",value>0,value==0);
-            button(row.x+row.width*.88f,row.y+.012f,row.width*.105f,row.height-.024f,"ON",value<1,value!=0);
+            text(row.x+.012f,row.y+.066f,note,value_scale,quiet,.53f);
+            if(row.id==ImageQualityId::DesktopFilter)text(row.x+.55f,row.y+.035f,info,label_scale,mint,.10f);
+            button(row.x+row.width*minus_x,row.y+choice_pad,row.width*choice_width,row.height-2*choice_pad,"OFF",value>0,value==0);
+            button(row.x+row.width*plus_x,row.y+choice_pad,row.width*choice_width,row.height-2*choice_pad,"ON",value<1,value!=0);
         }
     }else{
-    text(.025f,.145f,settings_page_==UiSettingsPage::Stream?"DESKTOP":settings_page_==UiSettingsPage::Devices?"INPUT & MICROPHONE":diagnostics_page_==UiDiagnosticsPage::Overlays?"DIAGNOSTIC OVERLAYS":"MINI HUD",label_scale,{137,204,229,255});
-    text(.515f,.145f,settings_page_==UiSettingsPage::Stream?"STEAMVR":settings_page_==UiSettingsPage::Devices?"DEVICE SYNC":"",label_scale,{137,204,229,255});
+    text(.025f,.141f,settings_page_==UiSettingsPage::Stream?"DESKTOP":settings_page_==UiSettingsPage::Devices?"INPUT & MICROPHONE":diagnostics_page_==UiDiagnosticsPage::Overlays?"DIAGNOSTIC OVERLAYS":"MINI HUD",label_scale,{137,204,229,255});
+    text(.515f,.141f,settings_page_==UiSettingsPage::Stream?"SteamVR":settings_page_==UiSettingsPage::Devices?"DEVICE SYNC":"",label_scale,{137,204,229,255});
     body=true;
     for(const auto& row:settings_rows()){
         if(!setting_visible(settings_page_,row.id))continue;
         const auto& value=remote_settings_.at(row.id);const auto choices=setting_choices(row.id,remote_settings_);const bool enabled=!choices.empty();
-        box(row.x,row.y,row.width,row.height,{25,37,52,255});
-        const float label_width=row.width*.72f;
-        text(row.x+.012f,row.y+.015f,setting_name(row.id),label_scale,enabled?std::array<std::uint8_t,4>{228,238,248,255}:std::array<std::uint8_t,4>{135,152,167,255},label_width);
+        box(row.x,row.y,row.width,row.height,panel);
+        const float label_width=row.width*.67f;
+        text(row.x+.012f,row.y+.015f,setting_name(row.id),label_scale,enabled?white:quiet,row.width*.41f);
         const bool bitrate=row.id==SettingId::VrBitrateMbps;
         const auto color=value.pending&&!bitrate?std::array<std::uint8_t,4>{255,203,115,255}:std::array<std::uint8_t,4>{165,194,216,255};
         // This is the selected limit, not an assertion about measured traffic.
         std::string info=setting_value(row.id,value.requested);
+
+        if(row.id==SettingId::VrFramerate||row.id==SettingId::DesktopFramerate)info+=" Hz";
+        if((bitrate&&value.requested!=0)||row.id==SettingId::DesktopBitrateMbps)info+=" Mbps";
         if(value.pending&&!bitrate)info=i18n::translate(info)+" / "+i18n::translate("APPLYING");
-        text(row.x+.012f,row.y+.047f,info,value_scale,color,label_width);
+        if(row.id!=SettingId::FoveatedStreaming&&row.id!=SettingId::MicrophoneEnabled&&row.id!=SettingId::DesktopPointerPriority)
+            text(row.x+row.width*.45f,row.y+.015f,info,label_scale,value.pending&&!bitrate?color:mint,row.width*.25f);
         if(row.id==SettingId::VrGraphicsQuality){
             const auto* profile=surfxr_vr_quality_profile(static_cast<int>(value.requested));
             std::string dimensions=i18n::translate("BASE")+" "+(profile?std::to_string(profile->render_width)+"X"+std::to_string(profile->render_height):"--")+"  "+i18n::translate("OBS")+" ";
             const auto& observed=remote_settings_.vr_dimensions;
             dimensions+=observed?std::to_string(observed->render_width)+"X"+std::to_string(observed->render_height):"--";
-            text(row.x+.012f,row.y+.084f,dimensions,value_scale,color);
-        }else if(row.id==SettingId::VrFramerate)text(row.x+.012f,row.y+.084f,remote_settings_.capabilities.surfxr_video_controls?"SAVED / RESTART STEAMVR MANUALLY":"NEW HZ MAY REQUIRE STEAMVR RESTART",value_scale,color);
-        else if(row.id==SettingId::DesktopPointerPriority)text(row.x+.012f,row.y+.084f,"WHEN BOTH POINTERS MOVE",value_scale,color);
-        else if(bitrate)text(row.x+.012f,row.y+.084f,"STREAMING BITRATE LIMIT",value_scale,color);
-        else text(row.x+.012f,row.y+.084f,value.pending?"WAITING FOR PC CONFIRMATION":(value.actual?"CONFIRMED BY PC":"WAITING FOR PC STATUS"),value_scale,color);
-        const bool toggle=row.id==SettingId::MicrophoneEnabled||row.id==SettingId::FoveatedStreaming;
-        button(row.x+row.width*.745f,row.y+.012f,row.width*.115f,row.height-.024f,toggle?"OFF":"-",enabled&&value.requested>choices.front(),toggle&&value.requested==0);
-        button(row.x+row.width*.88f,row.y+.012f,row.width*.105f,row.height-.024f,toggle?"ON":"+",enabled&&value.requested<choices.back(),toggle&&value.requested!=0);
+            text(row.x+.012f,row.y+.069f,dimensions,value_scale,color,label_width);
+        }else if(row.id==SettingId::VrFramerate)text(row.x+.012f,row.y+.069f,remote_settings_.capabilities.surfxr_video_controls?"SAVED / RESTART STEAMVR MANUALLY":"NEW HZ MAY REQUIRE STEAMVR RESTART",value_scale,color,label_width);
+        else if(row.id==SettingId::DesktopPointerPriority)text(row.x+.012f,row.y+.069f,"WHEN BOTH POINTERS MOVE",value_scale,color,label_width);
+        else if(bitrate)text(row.x+.012f,row.y+.069f,"STREAMING BITRATE LIMIT",value_scale,color,label_width);
+        else text(row.x+.012f,row.y+.069f,value.pending?"WAITING FOR PC CONFIRMATION":(value.actual?"CONFIRMED BY PC":"WAITING FOR PC STATUS"),value_scale,color,label_width);
+        const bool pointer=row.id==SettingId::DesktopPointerPriority;
+        const bool toggle=pointer||row.id==SettingId::MicrophoneEnabled||row.id==SettingId::FoveatedStreaming;
+        button(row.x+row.width*minus_x,row.y+choice_pad,row.width*choice_width,row.height-2*choice_pad,pointer?"VR HAND":toggle?"OFF":"-",enabled&&value.requested>choices.front(),toggle&&value.requested==0);
+        button(row.x+row.width*plus_x,row.y+choice_pad,row.width*choice_width,row.height-2*choice_pad,pointer?"PC MOUSE":toggle?"ON":"+",enabled&&value.requested<choices.back(),toggle&&value.requested!=0);
     }
     const auto& c=remote_settings_.capabilities;
     if(settings_page_==UiSettingsPage::Stream){
-    box(monitors_x,monitors_y,monitors_width,controllers_height,{25,37,52,255});
+    box(monitors_x,monitors_y,monitors_width,controllers_height,panel);
     text(monitors_x+.012f,monitors_y+.015f,"PC DISPLAYS",label_scale,{228,238,248,255});
     const auto monitor_count=c.desktop_monitor_count?std::to_string(c.desktop_monitor_count):"--";
-    text(monitors_x+.012f,monitors_y+.047f,i18n::translate("OBS")+" "+monitor_count+"  "+i18n::translate(c.monitor_pending?"WAITING FOR PC":c.vr_requested?"SHOW DESKTOP TO CHANGE":"STREAMER DISPLAY COUNT"),value_scale,{165,194,216,255},monitors_width*.72f);
-    text(monitors_x+.012f,monitors_y+.084f,c.monitor_timed_out?"NO PC DISPLAY CHANGE - RETRY":"+ ADD DISPLAY / - REMOVE DISPLAY",value_scale,c.monitor_timed_out?std::array<std::uint8_t,4>{255,203,115,255}:std::array<std::uint8_t,4>{165,194,216,255},monitors_width*.72f);
+    text(monitors_x+.012f,monitors_y+.065f,i18n::translate(c.monitor_pending?"WAITING FOR PC":c.vr_requested?"SHOW DESKTOP TO CHANGE":"Observed displays")+"  "+monitor_count,value_scale,{165,194,216,255},monitors_width*.67f);
+    text(monitors_x,monitors_y+.16f,c.monitor_timed_out?"NO PC DISPLAY CHANGE - RETRY":"+ ADD DISPLAY / - REMOVE DISPLAY",value_scale,c.monitor_timed_out?Rgba{255,203,115,255}:quiet,monitors_width);
     const auto monitor_enabled=monitor_actions_enabled(c);
-    button(monitors_x+monitors_width*.745f,monitors_y+.012f,monitors_width*.115f,controllers_height-.024f,"-",monitor_enabled[0]);
-    button(monitors_x+monitors_width*.88f,monitors_y+.012f,monitors_width*.105f,controllers_height-.024f,"+",monitor_enabled[1]);
+    button(monitors_x+monitors_width*minus_x,monitors_y+choice_pad,monitors_width*choice_width,controllers_height-2*choice_pad,"-",monitor_enabled[0]);
+    button(monitors_x+monitors_width*plus_x,monitors_y+choice_pad,monitors_width*choice_width,controllers_height-2*choice_pad,"+",monitor_enabled[1]);
     }
     for(const auto& row:preference_rows){
         if(!preference_visible(row,settings_page_,diagnostics_page_))continue;
         const int value=input_preference_value(input_preferences_,row.id);
         const auto& spec=*input_preference_spec(row.id);
         const bool battery=row.id==InputPreferenceId::SyncRawBattery;
-        box(row.x,row.y,monitors_width,controllers_height,{25,37,52,255});
+        box(row.x,row.y,monitors_width,controllers_height,panel);
         text(row.x+.012f,row.y+.015f,row.label,label_scale,{228,238,248,255});
-        text(row.x+.012f,row.y+.054f,row.note,value_scale,{165,194,216,255},monitors_width*.72f);
-        if(battery)text(row.x+.012f,row.y+.087f,value?"ACTUAL BATTERY":"HEADSET DISPLAY LEVEL",value_scale,{125,226,169,255});
-        if(!spec.boolean)text(row.x+.012f,row.y+.087f,std::to_string(value)+"%",value_scale,{125,226,169,255});
-        button(row.x+monitors_width*.745f,row.y+.012f,monitors_width*.115f,controllers_height-.024f,battery?"DISPLAY":spec.boolean?"OFF":"-",value>spec.minimum,spec.boolean&&value==0);
-        button(row.x+monitors_width*.88f,row.y+.012f,monitors_width*.105f,controllers_height-.024f,battery?"ACTUAL":spec.boolean?"ON":"+",value<spec.maximum,spec.boolean&&value!=0);
-        if(spec.boolean)box(row.x+monitors_width*(value?.88f:.745f),row.y+controllers_height-.018f,monitors_width*(value?.105f:.115f),.006f,{92,222,179,255});
+        text(row.x+.012f,row.y+.066f,row.note,value_scale,{165,194,216,255},monitors_width*.67f);
+
+        if(!spec.boolean)text(row.x+monitors_width*.54f,row.y+.015f,std::to_string(value)+"%",label_scale,mint);
+        button(row.x+monitors_width*minus_x,row.y+choice_pad,monitors_width*choice_width,controllers_height-2*choice_pad,battery?"Reported":spec.boolean?"OFF":"-",value>spec.minimum,spec.boolean&&value==0);
+        button(row.x+monitors_width*plus_x,row.y+choice_pad,monitors_width*choice_width,controllers_height-2*choice_pad,battery?"ACTUAL":spec.boolean?"ON":"+",value<spec.maximum,spec.boolean&&value!=0);
     }
     if(settings_page_==UiSettingsPage::Diagnostics){
         if(diagnostics_page_==UiDiagnosticsPage::Gaze){
@@ -295,12 +332,12 @@ void VrUiModel::raster_settings(std::uint8_t* pixels,unsigned w,unsigned h,unsig
             button(.025f+diagnostics_tab_step*i,diagnostics_tab_y,diagnostics_tab_width,diagnostics_tab_height,diagnostics_tab_names[i],true,diagnostics_page_==static_cast<UiDiagnosticsPage>(i));
     }
     if(settings_page_==UiSettingsPage::Devices){
-    box(monitors_x,system_capture_y,monitors_width,controllers_height,{25,37,52,255});
-    text(monitors_x+.012f,system_capture_y+.015f,"CONTROLLER TAKEOVER",label_scale,{228,238,248,255});
-    text(monitors_x+.012f,system_capture_y+.047f,system_capture_active_?"ON - SYSTEM KEYS TO PC":system_capture_available_?"OFF - SYSTEM KEYS STAY LOCAL":"PC FRAME MODE / INPUT BRIDGE REQUIRED",value_scale,{165,194,216,255},monitors_width*.72f);
-    text(monitors_x+.012f,system_capture_y+.084f,"4 SYSTEM CLICKS EXIT; SHORTCUTS KEPT",value_scale,{165,194,216,255},monitors_width*.72f);
-    button(monitors_x+monitors_width*.745f,system_capture_y+.012f,monitors_width*.115f,controllers_height-.024f,"OFF",system_capture_active_,system_capture_available_&&!system_capture_active_);
-    button(monitors_x+monitors_width*.88f,system_capture_y+.012f,monitors_width*.105f,controllers_height-.024f,"ON",system_capture_available_&&!system_capture_active_,system_capture_active_);
+    box(monitors_x,system_capture_y,monitors_width,controllers_height,panel);
+    text(monitors_x+.012f,system_capture_y+.009f,"CONTROLLER TAKEOVER",label_scale,{228,238,248,255});
+    text(monitors_x+.012f,system_capture_y+.049f,system_capture_active_?"ON - SYSTEM KEYS TO PC":system_capture_available_?"OFF - SYSTEM KEYS STAY LOCAL":"PC FRAME MODE / INPUT BRIDGE REQUIRED",value_scale,{165,194,216,255},monitors_width*.67f);
+    text(monitors_x+.012f,system_capture_y+.085f,"4 SYSTEM CLICKS EXIT; SHORTCUTS KEPT",value_scale,{165,194,216,255},monitors_width*.67f);
+    button(monitors_x+monitors_width*minus_x,system_capture_y+choice_pad,monitors_width*choice_width,controllers_height-2*choice_pad,"OFF",system_capture_active_,system_capture_available_&&!system_capture_active_);
+    button(monitors_x+monitors_width*plus_x,system_capture_y+choice_pad,monitors_width*choice_width,controllers_height-2*choice_pad,"ON",system_capture_available_&&!system_capture_active_,system_capture_active_);
     }
     }
     body=false;
@@ -309,7 +346,7 @@ void VrUiModel::raster_settings(std::uint8_t* pixels,unsigned w,unsigned h,unsig
     const std::array<std::string,4> labels{"START STEAMVR",c.vr_requested&&!c.vr_active?"CANCEL VR":"SHOW DESKTOP","EXIT STEAMVR","RECENTER"};
     for(unsigned i=0;i<4;++i)button(.025f+.245f*i,.815f,.225f,.10f,labels[i],enabled[i]);
     const auto status=c.vr_status==VrMenuStatus::Idle?(c.vr_active?"VR: STREAMING":(c.vr_ready?"VR: READY":"VR: NOT READY")):vr_menu_status_text(c.vr_status);
-    text(.025f,.945f,status,value_scale,c.vr_status==VrMenuStatus::Idle?std::array<std::uint8_t,4>{125,226,169,255}:std::array<std::uint8_t,4>{255,203,115,255});
+    text(.025f,.945f,status,value_scale,c.vr_status==VrMenuStatus::Idle?mint:Rgba{255,203,115,255},.265f);
     const char* note=settings_page_==UiSettingsPage::Stream?"QUALITY / FPS CHANGES MAY REQUIRE A STEAMVR RESTART.":
       settings_page_==UiSettingsPage::Image?"IMAGE EFFECTS APPLY ON THIS FRAME.":
       settings_page_==UiSettingsPage::Devices?"LOCAL MENUS REMAIN AVAILABLE WHEN PC CONTROLLERS ARE OFF.":"OPTIONAL OVERLAYS FOR TROUBLESHOOTING.";
@@ -318,6 +355,7 @@ void VrUiModel::raster_settings(std::uint8_t* pixels,unsigned w,unsigned h,unsig
 
 }
 void VrUiModel::raster_controls(std::uint32_t id,bool top,std::uint8_t* pixels,unsigned w,unsigned h,unsigned stride) const {
+    const PanelText panel_font;
     ui_fill(pixels,w,h,stride,0,0,w,h,{0,0,0,0});
     if(id>=panels_.size()||!pixels||stride<std::uint64_t{w}*4)return;
     const auto controls=panel_controls(id);const auto& strip=top?controls.top:controls.bottom;

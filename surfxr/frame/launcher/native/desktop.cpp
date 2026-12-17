@@ -91,7 +91,10 @@ struct Window {
     for (const auto& preference : w.preferences) if (preference.widget == widget) {
       constexpr const char* commands[] = {"settings_set","image_quality_set","input_preferences_set"};
       const auto* rate = GTK_IS_COMBO_BOX(widget) ? gtk_combo_box_get_active_id(GTK_COMBO_BOX(widget)) : nullptr;
-      const int value = rate ? std::stoi(rate) : gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(widget));
+      if (GTK_IS_COMBO_BOX(widget) && !rate) return;
+      const int value = rate ? std::stoi(rate) : GTK_IS_TOGGLE_BUTTON(widget)
+          ? gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(widget))
+          : gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(widget));
       w.notice(w.call(object({{"command",commands[preference.family]},{"setting",preference.name},{"value",value}})));
     }
   }
@@ -139,6 +142,10 @@ struct Window {
         auto value = values[preference.name];
         if (GTK_IS_COMBO_BOX(preference.widget)) {
           auto selected = std::to_string(static_cast<int>(value.number())); gtk_combo_box_set_active_id(GTK_COMBO_BOX(preference.widget),selected.c_str());
+        } else if (GTK_IS_TOGGLE_BUTTON(preference.widget)) {
+          const bool enabled=value.is(json_type_boolean)?value.boolean():value.number()!=0;
+          gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(preference.widget),enabled);
+          gtk_button_set_label(GTK_BUTTON(preference.widget),i18n::translate(enabled?"On":"Off").c_str());
         } else {
           gtk_spin_button_set_range(GTK_SPIN_BUTTON(preference.widget),preference.minimum,maximum);
           gtk_spin_button_set_value(GTK_SPIN_BUTTON(preference.widget),value.is(json_type_boolean) ? double(value.boolean()) : value.number());
@@ -157,21 +164,41 @@ static int desktop_window_once(const Paths& paths,bool& reload) {
   if (!gtk_init_check(nullptr,nullptr)) throw std::runtime_error("desktop_display_unavailable");
   try { (void)run({"systemctl","--user","start","surfxr-client.service"},8000); } catch (...) {}
   auto* css=gtk_css_provider_new();
-  gtk_css_provider_load_from_data(css,"* { font-family: 'SurfXR UI Sans', sans-serif; }",-1,nullptr);
+  gtk_css_provider_load_from_data(css,R"css(
+    * {font-family:'SurfXR UI Sans',sans-serif;font-size:16px;color:#edf6ff;text-shadow:none;}
+    window,viewport {background:#0a101b;}
+    button,entry,spinbutton,combobox {background:#26364c;border:0;border-radius:9px;box-shadow:none;}
+    button {padding:6px 13px;}
+    button:hover {background:#305779;}
+    button:disabled,button:disabled label {color:#899ab0;background:#1c293a;}
+    button:checked,button:checked label {background:#184d55;color:#61f1d1;}
+    #primary,#primary label {background:#60ead1;color:#0a1727;}
+    #primary:hover,#primary:hover label {background:#91fbe8;}
+    #primary:disabled,#primary:disabled label {background:#253948;color:#afc0d3;}
+    #title {font-size:26px;font-weight:bold;}
+    #section {background:#162131;border-radius:16px;padding:12px;}
+    menu,menuitem,popover,tooltip {background:#162131;}
+    menuitem:hover {background:#305779;}
+  )css",-1,nullptr);
   gtk_style_context_add_provider_for_screen(gdk_screen_get_default(),GTK_STYLE_PROVIDER(css),GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
   g_object_unref(css);
   Window w{}; w.paths = paths; w.window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
   gtk_window_set_title(GTK_WINDOW(w.window),surfxr::product_title); gtk_window_set_default_size(GTK_WINDOW(w.window),620,760);
   auto* scroll = gtk_scrolled_window_new(nullptr,nullptr); gtk_container_add(GTK_CONTAINER(w.window),scroll);
   auto* box = gtk_box_new(GTK_ORIENTATION_VERTICAL,8); gtk_container_set_border_width(GTK_CONTAINER(box),18); gtk_container_add(GTK_CONTAINER(scroll),box);
+  auto* header=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,12);
+  gtk_box_pack_start(GTK_BOX(box),header,false,false,0);
+  auto* title=gtk_label_new("SurfXR");
+  gtk_widget_set_name(title,"title");
+  gtk_box_pack_start(GTK_BOX(header),title,false,false,0);
   w.message = gtk_label_new(i18n::translate("Connection setup is required.").c_str()); gtk_label_set_line_wrap(GTK_LABEL(w.message),true); gtk_box_pack_start(GTK_BOX(box),w.message,false,false,0);
   auto* actions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,8); gtk_box_pack_start(GTK_BOX(box),actions,false,false,0);
-  w.desktop = button(actions,"Desktop",G_CALLBACK(Window::action),&w); w.vr = button(actions,"VR",G_CALLBACK(Window::action),&w); w.stop = button(actions,"Disconnect",G_CALLBACK(Window::action),&w); w.find = button(actions,"Find PCs",G_CALLBACK(Window::action),&w);
+  w.desktop = button(actions,"Desktop",G_CALLBACK(Window::action),&w); w.vr = button(actions,"SteamVR",G_CALLBACK(Window::action),&w); w.stop = button(actions,"Disconnect",G_CALLBACK(Window::action),&w); w.find = button(actions,"Find PCs",G_CALLBACK(Window::action),&w);
   w.language=gtk_combo_box_text_new();
   for(auto item:{std::pair{"zh-CN","简体中文"},std::pair{"en","English"}})
     gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(w.language),item.first,i18n::translate(item.second).c_str());
   gtk_combo_box_set_active_id(GTK_COMBO_BOX(w.language),i18n::language_selection().c_str());
-  gtk_box_pack_start(GTK_BOX(box),w.language,false,false,0);
+  gtk_box_pack_end(GTK_BOX(header),w.language,false,false,0);
   g_signal_connect(w.language,"changed",G_CALLBACK(+[](GtkComboBox* combo,gpointer pointer){
     auto& window=*static_cast<Window*>(pointer);
     if(const char* selected=gtk_combo_box_get_active_id(combo)) {
@@ -179,7 +206,23 @@ static int desktop_window_once(const Paths& paths,bool& reload) {
       catch(const std::exception&){gtk_label_set_text(GTK_LABEL(window.message),i18n::translate("Could not save language.").c_str());}
     }
   }),&w);
-  gtk_box_pack_start(GTK_BOX(box),gtk_label_new(i18n::translate("SurfXR uses one paired connection for Desktop and SteamVR. Video settings sync with the PC.").c_str()),false,false,0);
+  for(auto* action:{w.desktop,w.vr,w.stop,w.find})gtk_widget_set_halign(action,GTK_ALIGN_FILL);
+  gtk_box_set_homogeneous(GTK_BOX(actions),true);
+  auto* tabs=gtk_stack_new();
+  gtk_stack_set_homogeneous(GTK_STACK(tabs),false);
+  auto* selector=gtk_stack_switcher_new();
+  gtk_stack_switcher_set_stack(GTK_STACK_SWITCHER(selector),GTK_STACK(tabs));
+  gtk_box_set_homogeneous(GTK_BOX(selector),true);
+  gtk_box_pack_start(GTK_BOX(box),selector,false,false,8);
+  gtk_box_pack_start(GTK_BOX(box),tabs,false,false,0);
+  const auto page=[&](const char* name){
+    auto* pane=gtk_box_new(GTK_ORIENTATION_VERTICAL,12);
+    gtk_widget_set_name(pane,"section");
+    gtk_stack_add_titled(GTK_STACK(tabs),pane,name,i18n::translate(name).c_str());
+    return pane;
+  };
+  box=page("Connection");
+  auto* stream=page("Stream"),*image=page("Image"),*devices=page("Devices"),*hud=page("Diagnostics");
   w.profile = gtk_combo_box_text_new(); for (auto name : {"auto","lan","direct"}) gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(w.profile),name,i18n::translate(name).c_str());
   gtk_combo_box_set_active(GTK_COMBO_BOX(w.profile),0); gtk_box_pack_start(GTK_BOX(box),w.profile,false,false,0);
   gtk_box_pack_start(GTK_BOX(box),gtk_label_new(i18n::translate("PC IP (blank = automatic discovery) / Frame source IP (blank = automatic)").c_str()),false,false,0);
@@ -192,17 +235,29 @@ static int desktop_window_once(const Paths& paths,bool& reload) {
   g_signal_connect(w.profile,"changed",G_CALLBACK(Window::profile_changed),&w);
   g_signal_connect(w.remember,"toggled",G_CALLBACK(Window::dirty_changed),&w);
   w.save = button(box,"Save connection",G_CALLBACK(Window::save_connection),&w);
+  gtk_widget_set_name(w.save,"primary");
+  gtk_entry_set_placeholder_text(GTK_ENTRY(gtk_bin_get_child(GTK_BIN(w.host))),i18n::translate("PC address").c_str());
+  gtk_entry_set_placeholder_text(GTK_ENTRY(w.local),i18n::translate("Automatic network route").c_str());
   for (auto& preference : w.preferences) {
     // Strength remains an IPC/saved preference, as in the existing hidden UI.
     if (std::string(preference.name) == "vr_sharpening") continue;
-    auto* row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,8); gtk_box_pack_start(GTK_BOX(box),row,false,false,0);
-    gtk_box_pack_start(GTK_BOX(row),gtk_label_new(i18n::translate(preference.label).c_str()),true,true,0);
+    const std::string id=preference.name;
+    const bool overlay=id.find("hud")!=std::string::npos||id.find("overlay")!=std::string::npos;
+    auto* pane=preference.family==0?stream:preference.family==1?image:overlay?hud:devices;
+    auto* row=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,8);
+    gtk_box_pack_start(GTK_BOX(pane),row,false,false,0);
+    auto* caption=gtk_label_new(i18n::translate(preference.label).c_str());
+    gtk_label_set_xalign(GTK_LABEL(caption),0);
+    gtk_box_pack_start(GTK_BOX(row),caption,true,true,0);
     if (std::string(preference.name) == "vr_fps") {
       preference.widget = gtk_combo_box_text_new();
       for (int rate : std::vector<int>{24,30,60,72,80,90,96,100,120,144}) { auto text = std::to_string(rate); gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(preference.widget),text.c_str(),text.c_str()); }
+    } else if (preference.minimum==0&&preference.maximum==1) {
+      preference.widget=gtk_toggle_button_new_with_label(i18n::translate("Off").c_str());
+      gtk_widget_set_size_request(preference.widget,106,38);
     } else preference.widget = gtk_spin_button_new_with_range(preference.minimum,preference.maximum,preference.step);
     gtk_box_pack_end(GTK_BOX(row),preference.widget,false,false,0);
-    g_signal_connect(preference.widget,GTK_IS_COMBO_BOX(preference.widget) ? "changed" : "value-changed",G_CALLBACK(Window::preference_changed),&w);
+    g_signal_connect(preference.widget,GTK_IS_COMBO_BOX(preference.widget) ? "changed" : GTK_IS_TOGGLE_BUTTON(preference.widget) ? "toggled" : "value-changed",G_CALLBACK(Window::preference_changed),&w);
   }
   g_signal_connect(w.window,"destroy",G_CALLBACK(+[](GtkWidget*,gpointer) { gtk_main_quit(); }),nullptr);
   gtk_widget_show_all(w.window); w.refresh(); w.timer = g_timeout_add(500,+[](gpointer p) -> gboolean { return static_cast<Window*>(p)->refresh(); },&w);

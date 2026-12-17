@@ -268,29 +268,29 @@ void VrUiModel::activate_settings(float u,float v,const UiEventCallback& events)
         }
     if(settings_page_==UiSettingsPage::Image)for(const auto& row:image_quality_rows()){
         if(!in_rect(u,v,row.x,row.y,row.width,row.height))continue;
-        const float relative=(u-row.x)/row.width;if(relative<.74f)return;
+        const float relative=(u-row.x)/row.width;if(!choice_hit(relative,v-row.y,row.height))return;
         const int current=image_quality_value(image_quality_,row.id);
-        const int next=std::clamp(current+(relative>=.875f?1:-1),0,1);
+        const int next=std::clamp(current+(relative>=plus_x?1:-1),0,1);
         if(next==current)return;
         UiEvent event;event.type=UiEventType::ImageQualityChanged;event.image_quality={row.id,next};emit(events,event);return;
     }
     if(settings_page_==UiSettingsPage::Stream&&in_rect(u,v,monitors_x,monitors_y,monitors_width,controllers_height)){
-        const float relative=(u-monitors_x)/monitors_width;if(relative<.74f)return;
-        const bool add=relative>=.875f;
+        const float relative=(u-monitors_x)/monitors_width;if(!choice_hit(relative,v-monitors_y,controllers_height))return;
+        const bool add=relative>=plus_x;
         if(!monitor_actions_enabled(remote_settings_.capabilities)[add?1:0])return;
         release_inputs(events);UiEvent event;event.type=add?UiEventType::AddMonitor:UiEventType::RemoveMonitor;
         emit(events,event);return;
     }
     for(const auto& row:preference_rows)if(preference_visible(row,settings_page_,diagnostics_page_)&&in_rect(u,v,row.x,row.y,monitors_width,controllers_height)){
-        const float relative=(u-row.x)/monitors_width;if(relative<.74f)return;
+        const float relative=(u-row.x)/monitors_width;if(!choice_hit(relative,v-row.y,controllers_height))return;
         const auto& spec=*input_preference_spec(row.id);const int current=input_preference_value(input_preferences_,row.id);
-        const bool plus=relative>=.875f;const int next=spec.boolean?int(plus):std::clamp(current+(plus?5:-5),spec.minimum,spec.maximum);
+        const bool plus=relative>=plus_x;const int next=spec.boolean?int(plus):std::clamp(current+(plus?5:-5),spec.minimum,spec.maximum);
         if(next==current)return;
         UiEvent event;event.type=UiEventType::InputPreferenceChanged;event.input_preference={row.id,next};emit(events,event);return;
     }
     if(settings_page_==UiSettingsPage::Devices&&in_rect(u,v,monitors_x,system_capture_y,monitors_width,controllers_height)){
-        const float relative=(u-monitors_x)/monitors_width;if(relative<.74f)return;
-        const bool next=relative>=.875f;
+        const float relative=(u-monitors_x)/monitors_width;if(!choice_hit(relative,v-system_capture_y,controllers_height))return;
+        const bool next=relative>=plus_x;
         if(next==system_capture_active_||(next&&!system_capture_available_))return;
         UiEvent event;event.type=UiEventType::SystemCaptureChanged;event.pressed=next;emit(events,event);return;
     }
@@ -298,10 +298,10 @@ void VrUiModel::activate_settings(float u,float v,const UiEventCallback& events)
         if(!setting_visible(settings_page_,row.id))continue;
         if(!in_rect(u,v,row.x,row.y,row.width,row.height))continue;
         const float relative=(u-row.x)/row.width;
-        if(relative<.74f)return;
+        if(!choice_hit(relative,v-row.y,row.height))return;
         const auto choices=setting_choices(row.id,remote_settings_);if(choices.empty())return;
         const auto& value=remote_settings_.values[static_cast<std::size_t>(row.id)];double next=value.requested;
-        if(relative>=.875f){const auto it=std::upper_bound(choices.begin(),choices.end(),value.requested+.00001);if(it!=choices.end())next=*it;}
+        if(relative>=plus_x){const auto it=std::upper_bound(choices.begin(),choices.end(),value.requested+.00001);if(it!=choices.end())next=*it;}
         else{const auto it=std::lower_bound(choices.begin(),choices.end(),value.requested-.00001);if(it!=choices.begin())next=*std::prev(it);}
         SettingChange change{row.id,next};if(next==value.requested||!setting_request_allowed(change,remote_settings_))return;
         // Only the bridge knows whether enqueue succeeded. Its next snapshot

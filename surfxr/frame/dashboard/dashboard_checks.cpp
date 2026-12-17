@@ -92,6 +92,11 @@ void self_test() {
       if(!visible(page,i))continue;
       const auto b=button_rect(i);
       require(b.x>=0&&b.y>=0&&b.x+b.w<=width&&b.y+b.h<=height);
+      require(b.w>=48&&b.h>=48);
+      for(int j=0;j<i;++j)if(visible(page,j)){
+        const auto other=button_rect(j);
+        require(b.x>=other.x+other.w||other.x>=b.x+b.w||b.y>=other.y+other.h||other.y>=b.y+b.h);
+      }
       require(hit(page,b.x+1,b.y+1)==i&&hit(page,b.x+b.w-1,b.y+b.h-1)==i);
       require(hit(page,b.x+b.w,b.y)==-1);
     }

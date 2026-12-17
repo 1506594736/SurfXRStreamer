@@ -38,6 +38,9 @@ int main(int argc,char** argv) {
     for(const auto* label:{"Trust Frame on the PC","Desktop switch timed out","PC + LINK","RX TO DEC",
             "GAZE: BLUE LIVE / AMBER VIDEO","APPLYING","REUSED / SUBMITS","NEW FPS","LAST 2S (MS)"})
         require((translate(label)!=label)==chinese);
+    require(translate("PGUP")== (chinese?"上页":"PGUP"));
+    require(translate("ENTER")== (chinese?"回车":"ENTER"));
+    require(translate("Play PC VR games")== (chinese?"畅玩电脑 VR 游戏":"Play PC VR games"));
     require(translate("Desktop")== (chinese?"桌面":"Desktop"));
     require(translate("Dynamic Foveated Streaming")== (chinese?"动态注视点串流":"Dynamic Foveated Streaming"));
     require(translate("IME MODE")== (chinese?"中文 / 英文":"IME MODE"));

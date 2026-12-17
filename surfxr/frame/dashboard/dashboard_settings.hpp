@@ -55,6 +55,6 @@ inline bool is_page_button(int button){return button==16||button==17||button==34
 inline bool is_diagnostics_button(int button){return button>=36&&button<=39;}
 inline const char* choice_label(const SettingRow& row,bool plus){
   if(row.family==SettingFamily::Stream&&row.id==5)return plus?"PC mouse":"VR hand";
-  return row.family==SettingFamily::Input&&row.id==4?(plus?"Actual":"Display"):(plus?"On":"Off");
+  return row.family==SettingFamily::Input&&row.id==4?(plus?"Actual":"Reported"):(plus?"On":"Off");
 }
 }

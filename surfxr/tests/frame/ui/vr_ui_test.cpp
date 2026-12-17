@@ -286,6 +286,9 @@ int vr_ui_self_test(){
         RemoteSettings state;RemoteSettingsCapabilities caps;caps.connected=true;caps.eye_gaze_available=true;
         state.set_capabilities(caps);f.model.set_remote_settings(state.snapshot());
         const auto& rows=VrUiModel::settings_rows();const auto gaze=*std::find_if(rows.begin(),rows.end(),[](const auto& item){return item.id==SettingId::FoveatedStreaming;});
+        f.menu_click(gaze.x+gaze.width*.85f,gaze.y+gaze.height/2);
+        f.menu_click(gaze.x+gaze.width*.80f,gaze.y+.002f);
+        require(f.events.empty(),"button_gap_and_padding_do_not_change_foveation");
         f.menu_click(gaze.x+gaze.width*.80f,gaze.y+gaze.height/2);
         require(std::count_if(f.events.begin(),f.events.end(),[](const auto& e){return e.type==UiEventType::RemoteSettingChanged&&e.setting.id==SettingId::FoveatedStreaming&&e.setting.value==0;})==1&&
                 std::none_of(f.events.begin(),f.events.end(),[](const auto& e){return e.type==UiEventType::InputPreferenceChanged;}),"gaze_row_is_visible_and_does_not_toggle_controllers");

@@ -1,5 +1,5 @@
 #pragma once
-#include "dashboard_canvas.hpp"
+#include "dashboard_art.hpp"
 #include "dashboard_keyboard.hpp"
 
 namespace surfxr::dashboard {
@@ -273,7 +273,7 @@ class Dashboard {
     }
     Canvas icon(128, 128);
     color(icon.context(), {0.05, 0.09, 0.13}); cairo_paint(icon.context());
-    monitor(icon.context(), 22, 26, 1.45, mint);
+    wave_mark(icon.context(), 23, 28, 1.75);
     try {
       const auto texture = textures_->upload(2, icon);
       if (api_->SetOverlayTexture(thumbnail_, &texture) != vr::VROverlayError_None) {

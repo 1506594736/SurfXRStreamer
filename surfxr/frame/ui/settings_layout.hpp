@@ -6,6 +6,12 @@ namespace surfxr::ui_detail {
 inline constexpr float settings_top=.19f,settings_bottom=.79f,settings_content_bottom=settings_bottom;
 inline constexpr float monitors_x=.025f,monitors_y=.50f,monitors_width=.445f,controllers_height=.12f;
 inline constexpr float system_capture_y=.35f,scroll_x=.985f;
+// Normalized button extents shared by painting, hover and trigger dispatch.
+inline constexpr float minus_x=.712f,plus_x=.856f,choice_width=.131f,choice_pad=.008f;
+inline bool choice_hit(float x,float y,float height){
+  return y>=choice_pad&&y<height-choice_pad&&
+         ((x>=minus_x&&x<minus_x+choice_width)||(x>=plus_x&&x<plus_x+choice_width));
+}
 inline constexpr float tab_x=.20f,tab_step=.125f,tab_width=.115f;
 inline constexpr std::array<const char*,4> tab_names{"STREAM","IMAGE","DEVICES","DIAGNOSTICS"};
 inline constexpr float diagnostics_tab_y=.68f,diagnostics_tab_step=.245f,diagnostics_tab_width=.225f,diagnostics_tab_height=.085f;

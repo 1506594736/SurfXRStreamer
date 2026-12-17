@@ -50,7 +50,9 @@ const Mask& glyph_mask(const std::string& text,unsigned scale) {
 #endif
 bool localized_size(const std::string& text,unsigned scale,UiTextSize& size) {
 #ifdef SURFXR_FRAME_TEXT
-    if(std::all_of(text.begin(),text.end(),[](unsigned char c){return c<128;})||!i18n::initialize_fonts())return false;
+    // Use the same face for Latin keycaps, numeric values and CJK labels.
+    if(text.empty()||(!panel_text&&std::all_of(text.begin(),text.end(),[](unsigned char c){return c<128;})))return false;
+    if(!i18n::initialize_fonts())return false;
     const auto& mask=glyph_mask(text,scale);size={mask.width,mask.height};return true;
 #else
     (void)text;(void)scale;(void)size;return false;

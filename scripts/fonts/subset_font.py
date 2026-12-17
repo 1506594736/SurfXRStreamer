@@ -19,7 +19,8 @@ def main():
     settings.recalc_timestamp = False
     settings.name_IDs = [0, 1, 2, 3, 4, 5, 6, 13, 14]
     worker = subset.Subsetter(options=settings)
-    text = (ui / "translations_zh.hpp").read_text(encoding="utf-8")
+    text = "".join((ui / name).read_text(encoding="utf-8")
+                   for name in ("translations_zh.hpp", "interface_zh.hpp"))
     worker.populate(text=text + "".join(chr(c) for c in range(32, 127)) + "…中文")
     worker.subset(font)
     for record in font["name"].names:

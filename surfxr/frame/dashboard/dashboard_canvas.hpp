@@ -5,8 +5,8 @@
 
 namespace surfxr::dashboard {
 struct Color { double r, g, b; };
-constexpr Color ink{0.94, 0.96, 0.99}, muted{0.60, 0.67, 0.76};
-constexpr Color mint{0.35, 0.91, 0.71}, blue{0.36, 0.68, 1.0};
+constexpr Color ink{.945,.97,1}, muted{.66,.74,.84}, mint{.37,.94,.82}, blue{.57,.78,1};
+constexpr Color surface{.085,.126,.19}, button_fill{.145,.204,.29}, dim{.48,.56,.66};
 inline void color(cairo_t* cr, Color c, double alpha = 1) { cairo_set_source_rgba(cr, c.r, c.g, c.b, alpha); }
 inline void rounded(cairo_t* cr, double x, double y, double w, double h, double r) {
   constexpr double pi = 3.14159265358979323846;
@@ -29,53 +29,26 @@ inline PangoLayout* text_layout(cairo_t* cr,const std::string& value,double size
   pango_layout_set_text(layout,translated.c_str(),-1);
   return layout;
 }
-inline double text_width(cairo_t* cr,const std::string& value,double size) {
-  auto* layout=text_layout(cr,value,size);int w=0;
-  pango_layout_get_pixel_size(layout,&w,nullptr);g_object_unref(layout);return w;
-}
-inline void text(cairo_t* cr,const std::string& value,double x,double y,double size,Color c=ink,bool bold=false) {
-  auto* layout=text_layout(cr,value,size,bold);
-  color(cr,c);cairo_move_to(cr,x,y-static_cast<double>(pango_layout_get_baseline(layout))/PANGO_SCALE);
-  pango_cairo_show_layout(cr,layout);g_object_unref(layout);
-}
-inline std::string fit(cairo_t* cr,const std::string& value,double size,double max_width) {
-  auto clipped=surfxr::i18n::translate(value);
-  if(text_width(cr,clipped,size)<=max_width)return clipped;
-  while(!clipped.empty()) {
-    const auto end=g_utf8_find_prev_char(clipped.data(),clipped.data()+clipped.size());
-    if(!end)break;
-    clipped.resize(static_cast<size_t>(end-clipped.data()));
-    if(text_width(cr,clipped+"…",size)<=max_width)return clipped+"…";
-  }
-  return "…";
-}
-
 struct Button { double x, y, w, h; const char* title; const char* subtitle; };
 constexpr int exit_button = 29;
-constexpr std::array<Button, 40> buttons{{
-  {56, 272, 368, 94, "Desktop", "Your displays in VR"},
-  {456, 272, 368, 94, "SteamVR", "Enter PC VR"},
-  {856, 272, 368, 94, "Disconnect", "Return to Steam Frame"},
-  {80, 446, 156, 48, "Auto", ""}, {252, 446, 156, 48, "WiFi", ""},
-  {424, 446, 156, 48, "6 GHz link", ""},
-  {80, 569, 52, 48, "<", ""}, {528, 569, 52, 48, ">", ""},
-  {1050, 452, 56, 50, "-", ""}, {1132, 452, 56, 50, "+", ""},
-  {1050, 506, 56, 46, "-", ""}, {1132, 506, 56, 46, "+", ""},
-  {1050, 558, 56, 46, "-", ""}, {1132, 558, 56, 46, "+", ""},
-  {1050, 610, 56, 46, "-", ""}, {1132, 610, 56, 46, "+", ""},
-  {660, 402, 126, 38, "Stream", ""}, {796, 402, 126, 38, "Image", ""},
-  {}, {}, {}, {}, {}, {}, // Keep semantic button IDs stable; never shown or hit.
-  {1050, 662, 56, 46, "-", ""}, {1132, 662, 56, 46, "+", ""},
-  {424, 690, 156, 34, "Find PCs", ""},
-  {284, 404, 296, 34, "Remember last IP: On", ""},
-  {80, 690, 328, 34, "PC address: click to edit", ""},
-  {1004, 34, 220, 50, "Exit Dashboard", ""},
-  {}, // Reserved button position.
-  {470, 34, 328, 50, "Language: SteamVR", ""},
-  {}, {}, // Retired standalone timewarp and battery buttons.
-  {932, 402, 126, 38, "Devices", ""}, {1068, 402, 128, 38, "Diagnostics", ""},
-  {660,746,126,34,"Overlays",""},{796,746,126,34,"HUD content",""},
-  {932,746,126,34,"HUD layout",""},{1068,746,128,34,"HUD gaze",""}
+// These same rectangles drive rendering, ray hits and release validation.
+constexpr std::array<Button,40> buttons{{
+  {36,94,594,158,"Desktop","Your displays in VR"},
+  {650,94,594,158,"SteamVR","Enter PC VR"},
+  {1052,273,192,62,"Disconnect",""},
+  {58,452,125,54,"Auto",""},{191,452,117,54,"WiFi",""},{316,452,174,54,"6 GHz link",""},
+  {58,533,57,69,"<",""},{433,533,57,69,">",""},
+  {},{},{},{},{},{},{},{}, // Setting rows are positioned below.
+  {550,385,159,55,"Stream",""},{721,385,159,55,"Image",""},
+  {},{},{},{},{},{},{},{}, // Reserved IDs.
+  {270,726,220,64,"Find PCs",""},
+  {265,381,225,54,"Remember PC: On",""},
+  {58,726,196,64,"PC address",""},
+  {1083,21,161,53,"Exit Dashboard",""},
+  {},{886,21,178,53,"Language",""},{},{},
+  {892,385,159,55,"Devices",""},{1063,385,159,55,"Diagnostics",""},
+  {550,741,159,49,"Overlays",""},{721,741,159,49,"HUD content",""},
+  {892,741,159,49,"HUD layout",""},{1063,741,159,49,"HUD gaze",""}
 }};
 inline bool same_choice(const ConnectionChoice& a, const ConnectionChoice& b) {
   return a.host == b.host && a.local_address == b.local_address;
@@ -102,7 +75,7 @@ inline double next_value(const QualitySettings& q, size_t row, bool plus) {
 inline Button button_rect(int index){
   auto b=buttons.at(static_cast<size_t>(index));
   const int row=setting_row_index(index);
-  if(row>=0){b.y=468+row*68;b.h=52;b.x=index%2?1104:1004;b.w=92;}
+  if(row>=0)return {index%2?1118.:1006.,460.+row*70.,104,56,index%2?"+":"-",""};
   return b;
 }
 inline bool visible(const Status& s, int index) {
@@ -213,18 +186,20 @@ class Canvas {
   std::vector<uint8_t> rgba_;
 };
 
-inline void monitor(cairo_t* cr, double x, double y, double scale, Color tint) {
-  cairo_save(cr);
-  cairo_translate(cr, x, y);
-  cairo_scale(cr, scale, scale);
-  color(cr, tint);
-  cairo_set_line_width(cr, 4);
-  rounded(cr, 0, 0, 58, 38, 7); cairo_stroke(cr);
-  cairo_move_to(cr, 29, 39); cairo_line_to(cr, 29, 51);
-  cairo_move_to(cr, 16, 51); cairo_line_to(cr, 42, 51); cairo_stroke(cr);
-  cairo_restore(cr);
+inline void tile(cairo_t* cr,double x,double y,double w,double h,double radius,Color fill){
+  rounded(cr,x,y,w,h,radius);color(cr,fill);cairo_fill(cr);
 }
-
-
+// Limit the final shaped run, including translated bold text and long host names.
+inline void line(cairo_t* cr,const std::string& label,double x,double y,double w,double h,
+                 double size,Color tint,bool bold=false,bool center=false){
+  auto* layout=text_layout(cr,label,size,bold);
+  pango_layout_set_single_paragraph_mode(layout,true);
+  pango_layout_set_width(layout,static_cast<int>(w*PANGO_SCALE));
+  pango_layout_set_ellipsize(layout,PANGO_ELLIPSIZE_END);
+  if(center)pango_layout_set_alignment(layout,PANGO_ALIGN_CENTER);
+  int height_px=0;pango_layout_get_pixel_size(layout,nullptr,&height_px);
+  color(cr,tint);cairo_move_to(cr,x,y+(h-height_px)/2);pango_cairo_show_layout(cr,layout);
+  g_object_unref(layout);
+}
 void render(Canvas&,const Status&,int,int,const std::string& host_entry_notice={});
 }

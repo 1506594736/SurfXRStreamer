@@ -8,6 +8,8 @@ endif()
 if(UNIX AND NOT APPLE)
   find_package(PkgConfig REQUIRED)
   pkg_check_modules(FRAME_TEXT REQUIRED IMPORTED_TARGET pangocairo fontconfig json-c)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${PROJECT_SOURCE_DIR}/frame/ui/fonts/SurfXRUI.otf")
   file(READ "${PROJECT_SOURCE_DIR}/frame/ui/fonts/SurfXRUI.otf" _font HEX)
   string(REGEX REPLACE "(..)" "0x\\1," _font "${_font}")
   file(WRITE "${PROJECT_BINARY_DIR}/generated/font_data.hpp"
