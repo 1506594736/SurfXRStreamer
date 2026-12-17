@@ -143,6 +143,7 @@ struct XrDisplay::Impl {
     xr_detail::IpdSampling ipd_fallback_{1'000'000'000};
     frame_input::SystemInputClient system_input_;
     ShortcutGesture shortcuts_;
+    ViewShortcut view_shortcut_;
     bool shortcut_vr_requested_=false;
     FrameTimingRecord shortcut_timing_;
     std::array<TrackingProfile,2> shortcut_profiles_{};

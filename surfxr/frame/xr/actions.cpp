@@ -75,7 +75,7 @@ void XrDisplay::Impl::events() {
         // Clear both on loss and regain: commands received while another
         // application owned focus must not replay when this session returns.
         if(changed.state!=XR_SESSION_STATE_FOCUSED||state_!=XR_SESSION_STATE_FOCUSED)stop_haptics();
-        if(changed.state!=XR_SESSION_STATE_FOCUSED){system_input_.suspend();shortcuts_.reset();}
+        if(changed.state!=XR_SESSION_STATE_FOCUSED){system_input_.suspend();shortcuts_.reset();view_shortcut_.reset();}
         state_ = changed.state;
         stats_.last_session_state = static_cast<int>(state_);
         if (state_ >= 0 && static_cast<std::size_t>(state_) < stats_.session_state_events.size())

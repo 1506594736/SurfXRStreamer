@@ -145,7 +145,53 @@ unsigned shortcut_tests(){
         require(surfxr::shortcut_buttons(frame,true,both,both).active[0],"touch_left_menu_preserved");
         require(!surfxr::shortcut_buttons(frame,true,up,both).active[0],"fallback_action_validity_required");
     }
-    return 22;
+    {
+        const auto replay=[](unsigned second,bool lose_focus,bool desktop,bool system){
+            surfxr::ViewShortcut view;
+            unsigned presses=0,returns=0,settings=0;bool previous=false;
+            for(unsigned t=0;t<=1400;t+=5){
+                surfxr::TrackingFrame frame;
+                frame.visible=true;frame.focused=!(lose_focus&&t==300);frame.sampled_monotonic_ns=t*1'000'000ull;
+                auto& left=frame.hands[0];left.profile=surfxr::TrackingProfile::SteamFrame;
+                left.buttons_active=surfxr::ButtonView;
+                const bool down=(t>=100&&t<180)||(second&&t>=second&&t<second+80);
+                if(down)left.buttons=left.touches=surfxr::ButtonView;
+                const auto action=view.update(frame,!desktop,system&&t==300);
+                returns+=action==surfxr::ViewAction::SwitchMode;
+                settings+=action==surfxr::ViewAction::ToggleSettings;
+                require(!(left.buttons|left.touches),"no_raw_view_leak");
+                if(frame.dashboard_click&&!previous){require(t>530,"no_early_dashboard");++presses;}
+                if(!desktop)require(bool(surfxr::touch_controller_mapping(frame)[0].buttons&surfxr::ButtonMenu)==frame.dashboard_click,"touch_menu_follows_view_pulse");
+                previous=frame.dashboard_click;
+            }
+            require(!previous,"dashboard_released");
+            return 100*settings+10*returns+presses;
+        };
+        require(replay(0,false,false,false)==1,"view_single_dashboard");
+        require(replay(530,false,false,false)==10,"view_double_desktop_without_dashboard");
+        require(replay(600,false,false,false)==2,"separate_clicks_open_then_close");
+        require(!replay(0,true,false,false)&&!replay(0,false,false,true),"focus_or_system_cancels_view");
+        require(replay(300,false,true,false)==10,"desktop_double_returns_to_vr_without_settings");
+        require(replay(0,false,true,false)==100,"desktop_single_toggles_settings");
+        require(replay(600,false,true,false)==200,"desktop_second_single_closes_settings");
+    }
+    for(bool vr:{false,true}){
+        surfxr::ViewShortcut view;
+        unsigned opened=0;
+        for(unsigned t=0;t<2400;t+=10){
+            surfxr::TrackingFrame f;f.focused=f.visible=true;f.sampled_monotonic_ns=t*1'000'000ull;
+            f.hands[0].profile=surfxr::TrackingProfile::SteamFrame;
+            f.hands[0].buttons_active=surfxr::ButtonView;
+            if(t>=100&&t<1800)f.hands[0].buttons=surfxr::ButtonView;
+            const auto action=view.update(f,vr,false);
+            if(action==surfxr::ViewAction::OpenSettings){
+                require(t==900,"view_hold_opens_before_release");++opened;
+            }else require(action==surfxr::ViewAction::None,"view_hold_no_extra_actions");
+            require(!f.dashboard_click,"view_hold_never_opens_dashboard");
+        }
+        require(opened==unsigned(vr),"view_hold_only_in_vr_once");
+    }
+    return 31;
 }
 unsigned tests(){
     unsigned groups=0;surfxr::TrackingPose p;require(!surfxr::tracking_pose_valid(p),"default_pose_invalid");p.flags=surfxr::OrientationValid|surfxr::PositionValid;

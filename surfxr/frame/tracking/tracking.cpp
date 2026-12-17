@@ -20,7 +20,7 @@ bool tracking_pose_tracked(const TrackingPose& value) noexcept {
     return tracking_pose_valid(value)&&(value.flags&(OrientationTracked|PositionTracked))==(OrientationTracked|PositionTracked);
 }
 bool tracking_shortcut_reserved(TrackingProfile profile,unsigned hand,bool vr_mode) noexcept {
-    // Frame left View belongs to the remote SteamVR menu in both modes. Only
+    // ViewShortcut handles left View separately in PC VR. Only
     // the physical right Menu participates in local keyboard/mode gestures.
     if(profile==TrackingProfile::SteamFrame)return hand==1;
     if(!vr_mode)return true;
@@ -43,6 +43,7 @@ std::array<TrackingController,2> touch_controller_mapping(const TrackingFrame& f
     if(frame.hands[1].profile==TrackingProfile::SteamFrame){transfer(1,ButtonX,ButtonX);transfer(1,ButtonY,ButtonY);}
     if(frame.hands[0].profile==TrackingProfile::SteamFrame){
         transfer(0,ButtonView,ButtonMenu);
+        if(frame.dashboard_click){result[0].buttons_active|=ButtonMenu;result[0].buttons|=ButtonMenu;}
         transfer(0,ButtonSystem,ButtonMenu); // optional additional physical key
     }
     if(frame.hands[0].profile==TrackingProfile::ValveIndex){transfer(0,ButtonA,ButtonX);transfer(0,ButtonB,ButtonY);}

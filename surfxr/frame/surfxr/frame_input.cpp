@@ -45,8 +45,12 @@ Bytes frame_buttons(const TrackingFrame& f,bool enabled){
         const bool active=enabled&&f.focused&&f.visible&&tracking_controller_connected(raw)&&raw.profile==TrackingProfile::SteamFrame&&
             (!f.ui_captured[hand]||system||c.bit==ButtonView)&&(!system||f.system_capture_active);
         w.integer(c.id,8);w.integer(c.scalar?1:0,4);
-        if(!c.scalar)w.boolean(active&&((c.touch?raw.touches_active:raw.buttons_active)&c.bit)&&
-            ((c.touch?raw.touches:raw.buttons)&c.bit));
+        if(!c.scalar){
+            const bool dashboard=system&&hand==0&&!c.touch&&f.dashboard_click&&enabled&&f.focused&&f.visible
+                &&tracking_controller_connected(raw)&&raw.profile==TrackingProfile::SteamFrame;
+            w.boolean(dashboard||(active&&((c.touch?raw.touches_active:raw.buttons_active)&c.bit)&&
+                ((c.touch?raw.touches:raw.buttons)&c.bit)));
+        }
         else{
             const std::array<float,4> values{raw.trigger,raw.squeeze,raw.stick_x,raw.stick_y};
             const auto value=values[c.scalar-1];

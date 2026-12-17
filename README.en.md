@@ -79,7 +79,8 @@ Entering SteamVR prepares the PC runtime in the background while the current des
 |---|---|
 | Right `Menu`, single click | Toggle the virtual keyboard; when settings are open, return to the keyboard. A single click waits about 350 ms after release to distinguish it from a double-click. |
 | Right `Menu`, quick double-click | Switch between desktop and SteamVR modes. The double-click window is 350 ms. |
-| Left `View` | Forwarded to PC VR; its action follows SteamVR controller bindings. In the Touch-compatible mapping it acts as the remote SteamVR menu button. Use `SETTINGS` as described above to open SurfXR settings. |
+| Left `View` (desktop) | Click to open or close SurfXR settings. Double-click to switch to SteamVR. |
+| Left `View` (PC VR) | Click to toggle the PC SteamVR dashboard, double-click to return to desktop, or hold for 0.8 seconds to open SurfXR settings. Single clicks take effect about 350 ms after release. The dashboard requires VR CONTROLLERS and the SteamVR system binding. SurfXR reserves View. |
 
 **Desktop, keyboard and panel controls:** aim the controller ray at the target first. These mouse aliases apply in desktop mode or while the local keyboard/settings are visible; they do not define PC VR game bindings.
 

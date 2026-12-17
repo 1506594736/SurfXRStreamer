@@ -166,6 +166,11 @@ void frame_input_checks(){
     values=decode(frame);require(values[path_id("/user/hand/left/input/system/click")]==1&&values[path_id("/user/hand/left/input/system/touch")]==1&&
         values[path_id("/user/hand/left/input/bumper/click")]==0,"system routed during local UI capture only");
     frame.system_capture_active=false;require(decode(frame)[path_id("/user/hand/left/input/system/click")]==0,"normal mode reserves system to headset");
+    frame.dashboard_click=true;
+    values=decode(frame);
+    require(values[path_id("/user/hand/left/input/system/click")]==1&&
+        values[path_id("/user/hand/left/input/system/touch")]==0&&
+        values[path_id("/user/hand/right/input/system/click")]==0,"dashboard click independent of physical capture");
     frame.focused=false;for(auto value:decode(frame))require(value.second==0,"focus loss sends all releases");
     frame.focused=true;for(auto value:decode(frame,false))require(value.second==0,"disabled forwarding sends all releases");
     frame.hands[0].connection_known=true;frame.hands[0].connected=false;

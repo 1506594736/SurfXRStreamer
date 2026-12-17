@@ -14,6 +14,31 @@ ShortcutButtons shortcut_buttons(const TrackingFrame& frame,bool vr_mode,
     }
     return result;
 }
+ViewAction ViewShortcut::update(TrackingFrame& frame,bool pc_vr,bool system_down){
+    auto& left=frame.hands[0];
+    frame.dashboard_click=false;
+    if(left.profile!=TrackingProfile::SteamFrame){reset();return ViewAction::None;}
+    const bool active=frame.focused&&frame.visible&&tracking_controller_connected(left)
+        &&(left.buttons_active&ButtonView);
+    const bool down=bool(left.buttons&ButtonView);
+    left.buttons&=~ButtonView;
+    left.touches&=~ButtonView;
+    if(!active||system_down){reset();return ViewAction::None;}
+    const auto now=frame.sampled_monotonic_ns;
+    const auto result=gesture_.update(now,{{true,false}},{{down,false}});
+    if(result.toggle_mode){release_ns_=0;return ViewAction::SwitchMode;}
+    if(!pc_vr){
+        release_ns_=0;
+        return result.keyboard[0]?ViewAction::ToggleSettings:ViewAction::None;
+    }
+    if(result.left_hold)return ViewAction::OpenSettings;
+    // Span several uploader samples without waiting on the rendering thread.
+    constexpr std::uint64_t pulse=60'000'000;
+    if(result.keyboard[0])release_ns_=now+pulse;
+    frame.dashboard_click=now<release_ns_&&release_ns_-now<=pulse;
+    if(!frame.dashboard_click)release_ns_=0;
+    return ViewAction::None;
+}
 void ShortcutGesture::reset() noexcept {hands_={};last_ns_=0;have_time_=false;++reset_serial_;}
 void ShortcutGesture::mode_changed() noexcept {
     // Consume old clicks, but a known stable release needs no second lockout.
@@ -55,6 +80,11 @@ ShortcutResult ShortcutGesture::update(std::uint64_t now,const std::array<bool,2
                 h.second=false;
             }
             h.down=h.raw;
+        }
+        // A hold is reported once. The held hand needs a fresh stable
+        // release before it can generate another gesture.
+        if(i==0&&h.down&&h.raw&&now-h.press_ns>=800'000'000){
+            result.left_hold=true;h={};continue;
         }
         // A candidate second down within the deadline gets time to settle.
         if(h.pending&&now-h.release_ns>double_ns&&(!h.raw||h.changed_ns-h.release_ns>double_ns)){

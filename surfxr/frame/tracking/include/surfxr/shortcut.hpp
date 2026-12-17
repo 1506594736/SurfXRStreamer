@@ -6,7 +6,7 @@ namespace surfxr {
 struct ShortcutButtons {std::array<bool,2> active{},down{};bool system_down=false;};
 ShortcutButtons shortcut_buttons(const TrackingFrame&,bool vr_mode,
     const std::array<bool,2>& menu_active,const std::array<bool,2>& menu_down);
-struct ShortcutResult {std::array<bool,2> keyboard{};bool toggle_mode=false;};
+struct ShortcutResult {std::array<bool,2> keyboard{};bool toggle_mode=false;bool left_hold=false;};
 class ShortcutGesture {
 public:
     // Monotonic wall time, independent of render delta. Inactive hands cancel
@@ -24,5 +24,17 @@ private:
         std::uint64_t changed_ns=0,press_ns=0,release_ns=0;};
     std::array<Hand,2> hands_{};std::uint64_t last_ns_=0;bool have_time_=false;
     std::uint64_t reset_serial_=0;
+};
+
+// Recognize the left View independently of right Menu. Only the confirmed
+// single click reaches SteamVR, so returning to the desktop never flashes it.
+enum class ViewAction {None,OpenSettings,ToggleSettings,SwitchMode};
+class ViewShortcut {
+public:
+    ViewAction update(TrackingFrame& frame,bool pc_vr,bool system_down);
+    void reset() noexcept {gesture_.reset();release_ns_=0;}
+private:
+    ShortcutGesture gesture_;
+    std::uint64_t release_ns_=0;
 };
 }

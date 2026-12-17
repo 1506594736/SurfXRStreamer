@@ -162,7 +162,7 @@ void XrDisplay::Impl::input(XrTime local_display_time) {
         gaze_hud_.requested=settings.at(SettingId::FoveatedStreaming).requested!=0;}
     else update_refresh_rate(nullptr);
     if(shortcut_vr_requested_!=bool(shortcut_timing_.requested_vr)){
-        shortcuts_.mode_changed();shortcut_vr_requested_=shortcut_timing_.requested_vr;
+        shortcuts_.mode_changed();view_shortcut_.reset();shortcut_vr_requested_=shortcut_timing_.requested_vr;
     }
     if(callbacks_.image_quality)ui_.set_image_quality(callbacks_.image_quality());
     if(callbacks_.input_preferences){
@@ -181,7 +181,7 @@ void XrDisplay::Impl::input(XrTime local_display_time) {
         invalidate_vr_reuse();
         stage_epoch_begin_time_=stage_changes_.front();
         ++stage_epoch_;++stats_.stage_origin_changes;stage_changes_.erase(stage_changes_.begin());
-        refresh_stage_bounds();shortcuts_.reset();system_input_.suspend();ui_.release_inputs(callback);
+        refresh_stage_bounds();shortcuts_.reset();view_shortcut_.reset();system_input_.suspend();ui_.release_inputs(callback);
     }
     motion_sync_.set_epoch(stage_epoch_);
     stats_.motion_sync_latency_ms=motion_sync_.statistics().latency_seconds*1000.;
@@ -421,9 +421,20 @@ void XrDisplay::Impl::input(XrTime local_display_time) {
         if(system.touch_available&(1u<<i)){hand.touches_active|=ButtonSystem;if(system.touches&(1u<<i))hand.touches|=ButtonSystem;}
     }
     const std::array<TrackingProfile,2> profiles{{tracking.hands[0].profile,tracking.hands[1].profile}};
-    if(profiles!=shortcut_profiles_){shortcuts_.reset();shortcut_profiles_=profiles;}
+    if(profiles!=shortcut_profiles_){shortcuts_.reset();view_shortcut_.reset();shortcut_profiles_=profiles;}
     const auto buttons=shortcut_buttons(tracking,vr_mode,menu_active,{{hands[0].menu,hands[1].menu}});
-    const auto gesture=shortcuts_.update(tracking.sampled_monotonic_ns,buttons.active,buttons.down,buttons.system_down||system.clicks!=0);
+    const bool system_down=buttons.system_down||system.clicks!=0;
+    auto gesture=shortcuts_.update(tracking.sampled_monotonic_ns,buttons.active,buttons.down,system_down);
+    const auto view=view_shortcut_.update(tracking,shortcut_vr_requested_,system_down);
+    if(view==ViewAction::SwitchMode){
+        shortcuts_.mode_changed();gesture={};gesture.toggle_mode=true;
+        ui_.show_settings(false,callback);
+        if(ui_.keyboard_panel().visible)ui_.toggle_keyboard(callback);
+    }else if(gesture.toggle_mode){view_shortcut_.reset();tracking.dashboard_click=false;}
+    else if(view==ViewAction::OpenSettings||view==ViewAction::ToggleSettings){
+        gesture.keyboard={};
+        ui_.show_settings(view==ViewAction::OpenSettings||!ui_.settings_visible(),callback);
+    }
     const auto mask=[](const std::array<bool,2>& bits){return unsigned(bits[0])|(unsigned(bits[1])<<1);};
     shortcut_timing_.input_sample_ns=tracking.sampled_monotonic_ns;shortcut_timing_.system_sample_ns=system.sampled_ns;
     shortcut_timing_.shortcut_active=mask(buttons.active);shortcut_timing_.shortcut_down=mask(buttons.down);shortcut_timing_.shortcut_keys=mask(gesture.keyboard);

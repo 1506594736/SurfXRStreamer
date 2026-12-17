@@ -76,6 +76,7 @@ struct TrackingFrame {
     std::array<ControllerSkeleton,2> controller_skeletons{};
     std::array<bool,2> ui_captured{}; // raw data retained; VR forwarding must honor capture
     bool system_capture_active=false; // Session-only system-key routing; never persisted.
+    bool dashboard_click=false; // Logical PC button pulse, independent of physical System capture.
     BatterySnapshot battery{}; // physical HMD/left/right; unknown is local-only -1
 };
 bool tracking_pose_valid(const TrackingPose& pose) noexcept;
