@@ -1,4 +1,4 @@
-mod appearance;
+pub(crate) mod appearance;
 mod components;
 #[cfg(windows)]
 pub(crate) use components::same_driver as same_driver_path;
@@ -259,7 +259,7 @@ impl eframe::App for Dashboard {
         self.notification_bar.ui(ui);
 
         if self.setup_wizard_open {
-            CentralPanel::default().show(ui, |ui| {
+            CentralPanel::default().frame(Frame::new().inner_margin(20).fill(theme::BG)).show(ui, |ui| {
                 if let Some(request) = self.setup_wizard.ui(ui) {
                     match request {
                         SetupWizardRequest::ServerRequest(request) => {
@@ -304,17 +304,22 @@ impl eframe::App for Dashboard {
                 .exact_size(184.0)
                 .show(ui, |ui| {
                     ui.with_layout(Layout::top_down_justified(Align::Center), |ui| {
-                        ui.add_space(13.0);
-                        ui.heading(RichText::new(crate::i18n::tr("SurfXR")).size(24.0).strong());
-                        ui.label(RichText::new(crate::i18n::tr("Desktop & VR streaming")).weak().size(12.0));
-                        ui.add_space(18.0);
+                        let compact = ui.available_height() < 605.;
+                        if !compact { ui.add_space(13.0); }
+                        appearance::brand(ui);
+                        if !compact {
+                            ui.label(RichText::new(crate::i18n::tr("Desktop & VR streaming")).weak().size(12.0));
+                            ui.add_space(18.0);
+                        }
                         crate::i18n::settings_selector(ui);
                         egui::warn_if_debug_build(ui);
                     });
 
                     ui.with_layout(Layout::top_down_justified(Align::Min), |ui| {
+                        ui.add_space(8.);
+                        ui.spacing_mut().interact_size.y = if ui.available_height() < 420. { 30. } else { 40. };
                         for (tab, label) in &self.tab_labels {
-                            ui.selectable_value(&mut self.selected_tab, *tab, crate::i18n::tr(label));
+                            appearance::nav(ui, *tab, &mut self.selected_tab, label);
                         }
                     });
 
@@ -379,7 +384,13 @@ impl eframe::App for Dashboard {
                         ui.heading(RichText::new(crate::i18n::tr(self.tab_labels[&self.selected_tab])).size(25.0));
                         match self.selected_tab {
                             Tab::Devices => {
-                                requests.extend(self.connections_tab.ui(ui, connected_to_server));
+                                egui::ScrollArea::vertical().show(ui, |ui| {
+                                    requests.extend(self.connections_tab.ui(ui, connected_to_server));
+                                });
+                                #[cfg(not(target_arch = "wasm32"))]
+                                if self.connections_tab.take_setup_request() {
+                                    self.selected_tab = Tab::Installation;
+                                }
                             }
                             Tab::Statistics => {
                                 if let Some(request) = self.statistics_tab.ui(ui) {

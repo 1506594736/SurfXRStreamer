@@ -19,6 +19,7 @@ impl SetupWizard {
     pub fn ui(&mut self, ui: &mut Ui) -> Option<SetupWizardRequest> {
         let mut request = None;
         ui.horizontal_wrapped(|ui| {
+            crate::dashboard::appearance::brand(ui);
             ui.heading(tr("Welcome to SurfXR"));
             crate::i18n::settings_selector(ui);
             if ui.button(tr("Back to Dashboard")).clicked() {
@@ -40,7 +41,8 @@ impl SetupWizard {
         let mut request = None;
         ScrollArea::vertical().show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
-                ui.heading(tr("Welcome to SurfXR"));
+                crate::dashboard::appearance::brand(ui);
+            ui.heading(tr("Welcome to SurfXR"));
                 crate::i18n::settings_selector(ui);
                 if ui.button(tr("Close")).clicked() {
                     request = Some(SetupWizardRequest::Close { finished:false });

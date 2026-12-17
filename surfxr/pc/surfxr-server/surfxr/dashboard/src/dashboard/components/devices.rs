@@ -20,6 +20,8 @@ pub struct DevicesTab {
     trusted_devices: Option<Vec<(String, ClientConnectionConfig)>>,
     edit_popup_state: Option<EditPopupState>,
     startup_hint_dismissed: bool,
+    #[cfg(not(target_arch = "wasm32"))]
+    setup_requested: bool,
     persistent_trust: bool,
 }
 
@@ -30,8 +32,15 @@ impl DevicesTab {
             trusted_devices: None,
             edit_popup_state: None,
             startup_hint_dismissed: false,
+            #[cfg(not(target_arch = "wasm32"))]
+            setup_requested: false,
             persistent_trust: false,
         }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn take_setup_request(&mut self) -> bool {
+        std::mem::take(&mut self.setup_requested)
     }
 
     pub fn update_client_list(&mut self, session: &SessionConfig) {
@@ -67,13 +76,15 @@ impl DevicesTab {
             self.startup_hint_dismissed = false;
         }
         if !connected_to_server && desktop_sessions.is_empty() && !self.startup_hint_dismissed {
-            Frame::group(ui.style()).inner_margin(theme::FRAME_PADDING).show(ui, |ui| {
+            Frame::new().fill(theme::SECTION_BG).corner_radius(12).inner_margin(16).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.strong(crate::i18n::tr("SteamVR is not running"));
+                ui.label(crate::i18n::tr("For VR, connect from the headset or choose Launch SteamVR."));
                 ui.horizontal_wrapped(|ui| {
-                    ui.vertical(|ui| {
-                        ui.strong(crate::i18n::tr("SteamVR is not running"));
-                        ui.label(crate::i18n::tr("Desktop streaming uses its own service. Check Installation for host status."));
-                        ui.label(crate::i18n::tr("For VR, connect from the headset or choose Launch SteamVR."));
-                    });
+                    #[cfg(not(target_arch = "wasm32"))]
+                    if ui.add(crate::dashboard::appearance::primary("Set up a headset")).clicked() {
+                        self.setup_requested = true;
+                    }
                     if ui.button(crate::i18n::tr("Dismiss")).clicked() { self.startup_hint_dismissed = true; }
                 });
             });
@@ -334,28 +345,32 @@ fn desktop_connection_label(ui: &mut Ui, session: &crate::frame_desktop::session
 }
 
 fn desktop_sessions_section(ui: &mut Ui, sessions: &[crate::frame_desktop::sessions::Session]) {
-    Frame::group(ui.style()).inner_margin(theme::FRAME_PADDING).show(ui, |ui| {
-        ui.heading(crate::i18n::tr("Desktop / unified connections"));
-        if sessions.is_empty() {
-            ui.label(crate::i18n::tr("No desktop or unified device connected"));
-            ui.label(crate::i18n::tr(&crate::frame_desktop::status().message));
-        }
-        for session in sessions {
-            ui.push_id(session.id, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    ui.strong(&session.hostname);
-                    ui.label(session.ip.to_string());
-                    desktop_connection_label(ui, session);
-                    ui.label(crate::i18n::tr(if session.system { "SYSTEM permissions" } else { "User permissions" }));
-                    if ui.add_enabled(!session.disconnecting,
-                        egui::Button::new(crate::i18n::tr("Disconnect session"))).clicked() {
-                        crate::frame_desktop::sessions::disconnect(&session.id);
-                    }
+    Frame::new().fill(egui::Color32::from_rgb(15, 52, 68)).inner_margin(18).corner_radius(14).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        crate::dashboard::appearance::illustrated(ui, 2, |ui| {
+            ui.heading(crate::i18n::tr("Desktop / unified connections"));
+            if sessions.is_empty() {
+                ui.label(crate::i18n::tr("No desktop or unified device connected"));
+                let status = crate::frame_desktop::status().message;
+                if !status.is_empty() { ui.label(crate::i18n::tr(&status)); }
+            }
+            for session in sessions {
+                ui.push_id(session.id, |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.strong(&session.hostname);
+                        ui.label(session.ip.to_string());
+                        desktop_connection_label(ui, session);
+                        ui.label(crate::i18n::tr(if session.system { "SYSTEM permissions" } else { "User permissions" }));
+                        if ui.add_enabled(!session.disconnecting,
+                            egui::Button::new(crate::i18n::tr("Disconnect session"))).clicked() {
+                            crate::frame_desktop::sessions::disconnect(&session.id);
+                        }
+                    });
                 });
-            });
-        }
-        ui.small(crate::i18n::tr("Disconnect ends this connection and keeps pairing. Reconnect from the headset when needed."));
-        ui.small(crate::i18n::tr("Closing the window keeps streaming in the tray. Fully exiting disconnects all sessions."));
+            }
+            if !sessions.is_empty() { ui.small(crate::i18n::tr("Disconnect ends this connection and keeps pairing. Reconnect from the headset when needed.")); }
+            ui.small(crate::i18n::tr("Closing the window keeps streaming in the tray. Fully exiting disconnects all sessions."));
+        });
     });
     ui.add_space(theme::FRAME_PADDING);
 }

@@ -14,6 +14,7 @@ static CHINESE: LazyLock<HashMap<String, String>> = LazyLock::new(|| {
     for source in [
         include_str!("locales/zh-CN.json"),
         include_str!("locales/zh-CN-help.json"),
+        include_str!("locales/zh-CN-interface.json"),
         include_str!("locales/zh-CN-settings-help.json"),
     ] {
         let entries: HashMap<String, String> =
@@ -43,6 +44,11 @@ pub fn tr(text: &str) -> String {
     }
     if let Some(value) = CHINESE.get(&normalize(text)) {
         return value.clone();
+    }
+    if let Some(count) = text.strip_suffix("frames") {
+        if let Ok(number) = count.trim().parse::<f32>() {
+            return format!("{number} 帧");
+        }
     }
     if let Some((tier, size)) = text.split_once(" - ") {
         if size.ends_with(" / eye") {
@@ -137,6 +143,9 @@ mod tests {
     fn language_switch_preserves_unknown_values_and_bilingual_search() {
         set_language(Language::SimplifiedChinese);
         assert_eq!(tr("Quick setup"), "快捷设置");
+        assert_eq!(tr("Bitrate and Throughput"), "码率与吞吐量");
+        assert_eq!(tr("256 frames"), "256 帧");
+        assert_eq!(tr("Direct launch"), "直接启动");
         assert_eq!(tr("Less"), "收起");
         assert_eq!(
             tr("Steam Streaming Microphone"),

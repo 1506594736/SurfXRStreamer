@@ -192,10 +192,6 @@ impl Suggestions {
                     }
                 }
             });
-        } else if self.lookup.is_none() {
-            ui.weak(tr(
-                "Enter the IP shown on Frame, or use Find PCs on a Frame already running SurfXR.",
-            ));
         }
         if !self.paired.is_empty() {
             ui.collapsing(tr("Paired headset addresses"), |ui| {

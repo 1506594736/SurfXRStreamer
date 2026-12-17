@@ -85,25 +85,24 @@ impl InstallationTab {
 
         ScrollArea::vertical().show(ui, |ui| {
             use crate::i18n::tr;
-            ui.heading(tr("1. Prepare your Windows PC"));
-            #[cfg(windows)]
-            {
-                self.setup.ui(ui);
-                ui.add_enabled_ui(!crate::desktop_service::busy(), |ui| {
-                    ui.collapsing(tr("Manual PC controls"), |ui| {
-                        self.manual(ui, welcome, &mut requests);
+            use crate::dashboard::appearance::section;
+            section(ui, 1, "Prepare your PC", |ui| {
+                #[cfg(windows)]
+                {
+                    self.setup.ui(ui);
+                    ui.add_enabled_ui(!crate::desktop_service::busy(), |ui| {
+                        ui.collapsing(tr("Manual PC controls"), |ui| {
+                            self.manual(ui, welcome, &mut requests);
+                        });
                     });
-                });
-            }
-            #[cfg(not(windows))]
-            self.manual(ui, welcome, &mut requests);
-
-            ui.separator();
-            ui.heading(tr("2. Set up Steam Frame"));
-            self.frame.ui(ui);
-            ui.separator();
-            ui.heading(tr("3. Start streaming"));
-            ui.label(tr("After pairing, keep this window running. On Frame open SurfXR, select Find PCs, choose this PC, then select Desktop or SteamVR."));
+                }
+                #[cfg(not(windows))]
+                self.manual(ui, welcome, &mut requests);
+            });
+            section(ui, 2, "Install on Steam Frame", |ui| self.frame.ui(ui));
+            section(ui, 3, "Start streaming", |ui| {
+                ui.label(tr("Leave SurfXR running. On the headset, open SurfXR, find this PC and choose Desktop or SteamVR."));
+            });
         });
         requests
     }
@@ -200,8 +199,8 @@ mod tests {
     fn first_run_shows_three_steps_without_manual_actions_or_writes() {
         use crate::i18n::{Language, set_language};
         for (language, action, pair, last, manual) in [
-            (Language::English, "Set up this PC", "Install or update and pair", "3. Start streaming", "Remove firewall rules"),
-            (Language::SimplifiedChinese, "一键配置电脑", "安装或更新并配对", "3. 开始串流", "移除防火墙规则"),
+            (Language::English, "Set up this PC", "Install or update and pair", "Start streaming", "Remove firewall rules"),
+            (Language::SimplifiedChinese, "一键配置电脑", "安装或更新并配对", "开始串流", "移除防火墙规则"),
         ] {
             set_language(language);
             let context = egui::Context::default();
@@ -220,7 +219,7 @@ mod tests {
             let labels: Vec<_> = output.shapes.iter().filter_map(|shape| match &shape.shape {
                 Shape::Text(t) => Some(t.galley.text()), _ => None,
             }).collect();
-            for expected in [action, pair, last] { assert!(labels.contains(&expected), "{expected}: {labels:?}"); }
+            for expected in ["1", "2", "3", action, pair, last] { assert!(labels.contains(&expected), "{expected}: {labels:?}"); }
             assert!(!labels.contains(&manual));
         }
     }

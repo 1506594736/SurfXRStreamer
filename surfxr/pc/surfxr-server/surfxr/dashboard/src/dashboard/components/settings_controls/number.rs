@@ -112,7 +112,7 @@ impl Control {
                         drag_value = drag_value.fixed_decimals(0);
                     }
                     if let Some(suffix) = &self.suffix {
-                        drag_value = drag_value.suffix(suffix);
+                        drag_value = drag_value.suffix(crate::i18n::tr(suffix));
                     }
                     let textbox_response = ui.add(drag_value);
 
@@ -129,7 +129,7 @@ impl Control {
                         drag_value = drag_value.fixed_decimals(0);
                     }
                     if let Some(suffix) = &self.suffix {
-                        drag_value = drag_value.suffix(suffix);
+                        drag_value = drag_value.suffix(crate::i18n::tr(suffix));
                     }
 
                     let response=ui.add(drag_value);

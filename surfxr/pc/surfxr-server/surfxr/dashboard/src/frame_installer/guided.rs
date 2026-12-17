@@ -45,7 +45,6 @@ impl FrameInstaller {
             ui.ctx()
                 .request_repaint_after(std::time::Duration::from_millis(250));
         }
-        ui.label(tr("Already paired with this version? Go straight to step 3."));
         ui.add_enabled_ui(!self.busy(), |ui| {
             let mut changed = self.devkit.switch(ui);
             if self.devkit.enabled {
@@ -53,15 +52,15 @@ impl FrameInstaller {
             } else {
                 ui.label(tr("Enable developer mode and SSH on Frame. Use the same network as this PC or the 6 GHz direct link."));
                 changed |= self.suggestions.ui(ui, &mut self.target, &mut self.direct);
-                ui.label(tr("Headset IP or hostname"));
-                changed |= ui.add(egui::TextEdit::singleline(&mut self.target)
-                    .hint_text("192.168.1.50").desired_width(300.0)).changed();
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(tr("Headset IP or hostname"));
+                    changed |= ui.add(egui::TextEdit::singleline(&mut self.target)
+                        .hint_text("192.168.1.50").desired_width(245.)).changed();
+                });
                 let target = destination(&self.target);
                 if let Some(login) = &target {
                     ui.weak(format!("SSH  {login}"));
-                } else if self.target.trim().is_empty() {
-                    ui.weak(tr("The default login is steamos. For another account enter user@address."));
-                } else {
+                } else if !self.target.trim().is_empty() {
                     ui.colored_label(egui::Color32::LIGHT_RED,tr("Enter a valid Frame IP or hostname. Leave out the password."));
                 }
             }
@@ -71,14 +70,16 @@ impl FrameInstaller {
                 changed |= ui.selectable_value(&mut self.direct,true,tr("6 GHz direct link")).changed();
             });
             let custom = self.bundled.as_deref() != Some(self.release.as_str());
-            if !custom {
-                ui.label(tr("Bundled Frame client found. No separate download needed."));
-            } else if self.release.trim().is_empty() {
+            if custom && self.release.trim().is_empty() {
                 ui.label(tr("No bundled client found. Extract the matching ARM64 ZIP and paste its folder below."));
-            } else {
+            } else if custom {
                 ui.label(format!("{}  {}",tr("Selected package"),self.release));
             }
             egui::CollapsingHeader::new(tr("Advanced options")).default_open(self.bundled.is_none()).show(ui, |ui| {
+                if !self.devkit.enabled {
+                    ui.weak(tr("The default login is steamos. For another account enter user@address."));
+                }
+                if !custom { ui.weak(tr("Bundled Frame client found. No separate download needed.")); }
                 ui.label(tr("Extracted Frame release folder"));
                 changed |= ui.add(egui::TextEdit::singleline(&mut self.release).desired_width(f32::INFINITY)).changed();
                 ui.weak(tr("Select the folder containing release-manifest.json."));
@@ -109,11 +110,11 @@ impl FrameInstaller {
                     if ui.button(tr("Confirm uninstall")).clicked() {self.start(false,true);}
                 });
             } else {
-                if !self.devkit.enabled {
+                if !self.devkit.enabled && target.is_some() {
                     ui.label(tr("Verify the headset in the SSH window and sign in when prompted. SurfXR will pair it after installation."));
                 }
                 let ready = target.is_some() && !self.release.trim().is_empty();
-                if ui.add_enabled(ready,egui::Button::new(tr("Install or update and pair")).min_size(egui::vec2(200.,36.))).clicked() {
+                if ui.add_enabled(ready,crate::dashboard::appearance::primary("Install or update and pair")).clicked() {
                     self.start(false,false);
                 }
             }

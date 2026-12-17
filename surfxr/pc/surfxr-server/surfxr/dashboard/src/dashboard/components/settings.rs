@@ -221,6 +221,7 @@ impl SettingsTab {
         }
 
         let mut path_value_pairs = vec![];
+        let column_size = if ui.available_width() < 700. { 158.0 } else { MIN_COLUMN_SIZE };
         ui.horizontal_wrapped(|ui| {
             for (page, title) in ["Quick setup", "SurfXR features", "Advanced"]
                 .iter()
@@ -254,7 +255,9 @@ impl SettingsTab {
                     path_value_pairs.extend(self.logging.ui(ui, self.session_settings_json.as_mut().unwrap()));
                 }
                 if self.quick_page==0 {
-                    path_value_pairs.extend(self.auto_quality.ui(ui));
+                    ui.collapsing(crate::i18n::tr("Quality suggestions"), |ui| {
+                        path_value_pairs.extend(self.auto_quality.ui(ui));
+                    });
                     ui.add(eframe::egui::Label::new(crate::i18n::tr("SurfXR syncs resolution, refresh rate and bitrate with the connected headset. The latest edit wins. Resolution or refresh changes are saved; restart SteamVR manually to apply.")).wrap());}
 
                 for (index, (title, presets)) in [
@@ -279,7 +282,7 @@ impl SettingsTab {
                         ui.add_enabled_ui(enabled, |ui| {
                             Grid::new(("preset", id))
                                 .num_columns(2)
-                                .min_col_width(MIN_COLUMN_SIZE)
+                                .min_col_width(column_size)
                                 .show(ui, |ui| path_value_pairs.extend(preset.ui(ui)));
                         });
 
@@ -326,7 +329,7 @@ impl SettingsTab {
                     if self.selected_top_tab_id == "audio" && self.search.is_empty() {
                         Grid::new("advanced_microphone_preset")
                             .num_columns(2)
-                            .min_col_width(MIN_COLUMN_SIZE)
+                            .min_col_width(column_size)
                             .show(ui, |ui| path_value_pairs.extend(self.microphone_preset.ui(ui)));
                         if cfg!(windows) {
                             ui.add(eframe::egui::Label::new(RichText::new(crate::i18n::tr("Steam Streaming Microphone sends your headset voice to PC apps. Select it as the microphone in your game or voice app. Choose Disabled to stop sending voice; use the device settings below for a custom audio route.")).weak()).wrap());
@@ -336,7 +339,7 @@ impl SettingsTab {
                     Grid::new(format!("{}_grid", self.selected_top_tab_id))
                         .striped(true)
                         .num_columns(2)
-                        .min_col_width(MIN_COLUMN_SIZE)
+                        .min_col_width(column_size)
                         .show(ui, |ui| {
                             if let Some(session_fragment) = &mut self.session_settings_json {
                                 let session_fragments_mut =

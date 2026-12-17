@@ -130,7 +130,7 @@ impl Group {
             fragment = fragment.get_mut(part)?;
         }
         Frame::group(ui.style())
-            .fill(egui::Color32::from_rgb(40, 40, 40))
+            .fill(surfxr_gui_common::theme::SECTION_BG)
             .inner_margin(16)
             .show(ui, |ui| {
                 ui.set_width((ui.available_width() - 2.0).max(0.0));
@@ -139,7 +139,7 @@ impl Group {
                 Grid::new(self.title)
                     .num_columns(2)
                     .spacing([20.0, 12.0])
-                    .min_col_width(240.0)
+                    .min_col_width(if ui.available_width() < 700. { 158. } else { 240. })
                     .show(ui, |ui| self.control.ui(ui, fragment, false))
                     .inner
             })

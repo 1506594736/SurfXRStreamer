@@ -202,7 +202,7 @@ impl Setup {
                 self.clear();
             }
             if ui
-                .add(egui::Button::new(tr("Set up this PC")).min_size(egui::vec2(200., 36.)))
+                .add(crate::dashboard::appearance::primary("Set up this PC"))
                 .clicked()
             {
                 self.start();

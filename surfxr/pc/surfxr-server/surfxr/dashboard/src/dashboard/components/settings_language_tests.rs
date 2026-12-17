@@ -20,7 +20,7 @@ fn chinese_controls_keep_preset_keys_and_language_switch_is_read_only() {
     assert!(!app.output.shapes.iter().any(|shape| matches!(
         &shape.shape, Shape::Text(text) if text.galley.text() == "一次性配对"
     )));
-    app.position("Godlike（SurfXR 默认） - 3072 x 3264 / 眼");
+    app.position("极致（SurfXR 默认） - 3072 x 3264 / 眼");
     app.click_in_row("编码器预设", "自定义");
     app.click("单遍（更低延迟）");
     app.click("全分辨率两遍（画质优先）");

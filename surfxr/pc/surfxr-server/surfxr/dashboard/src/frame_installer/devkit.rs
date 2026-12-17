@@ -176,8 +176,13 @@ impl Picker {
     }
 
     pub(super) fn ui(&mut self, ui: &mut Ui) -> bool {
-        ui.label(tr("On Frame, enable Developer Mode under System, then choose Developer > Pair new host. Connect both devices to the same network."));
-        ui.label(tr("In SteamOS Devkit Client, open Devkits and choose Register. Approve this PC on Frame, then select the headset. Only register a trusted PC."));
+        if self.result.as_ref().is_none_or(Result::is_err) {
+            ui.label(tr("Pair this PC in Devkit Client, approve it on Frame, then read the selected headset."));
+        }
+        ui.collapsing(tr("How to pair with Valve"), |ui| {
+            ui.label(tr("On Frame, enable Developer Mode under System, then choose Developer > Pair new host. Connect both devices to the same network."));
+            ui.label(tr("In SteamOS Devkit Client, open Devkits and choose Register. Approve this PC on Frame, then select the headset. Only register a trusted PC."));
+        });
         let mut changed = false;
         ui.horizontal_wrapped(|ui| {
             if ui.button(tr("Open Devkit Client")).clicked() {
