@@ -128,10 +128,9 @@ impl MultiplexedSocketWriter for MultiplexedUdpWriter {
     }
 
     fn update_video_bitrate(&mut self, bitrate_bps: u64, overhead: u32) {
-        if let Some(pacer) = &mut self.video_pacer {
-            let size = self.max_packet_size as u64;
-            pacer.update_bitrate(bitrate_bps, size, overhead as u64);
-        }
+        super::pacing::VideoPacer::apply_live_rate(
+            &mut self.video_pacer, bitrate_bps, self.max_packet_size as u64, overhead as u64,
+        );
     }
 
     fn payload_offset(&self) -> usize {

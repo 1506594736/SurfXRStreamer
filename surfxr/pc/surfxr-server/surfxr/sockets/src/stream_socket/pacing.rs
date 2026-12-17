@@ -18,6 +18,19 @@ impl VideoPacer {
         }
     }
 
+    // Adaptive sessions have no startup budget. Wait for a real encoder
+    // estimate and keep existing pacing debt on unchanged frames.
+    pub fn apply_live_rate(slot: &mut Option<Self>, bps: u64, size: u64, overhead: u64) {
+        let rate = (bps / 4).saturating_mul(size) / size.saturating_add(overhead).max(1);
+        if rate == 0 {
+            return;
+        }
+        match slot {
+            Some(pacer) => pacer.update_bitrate(bps, size, overhead),
+            None => *slot = Some(Self::new(rate)),
+        }
+    }
+
     pub fn update_bitrate(&mut self, bitrate_bps: u64, packet_size: u64, overhead: u64) {
         let rate = (bitrate_bps / 4).saturating_mul(packet_size)
             / packet_size.saturating_add(overhead).max(1);
@@ -119,6 +132,17 @@ impl Drop for HighResolutionTimer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn adaptive_starts_only_on_a_valid_rate_then_tracks_the_encoder() {
+        let mut slot = None;
+        VideoPacer::apply_live_rate(&mut slot, 0, 1400, 28);
+        assert!(slot.is_none());
+        for bps in [100_000_000, 30_000_000, 85_000_000] {
+            VideoPacer::apply_live_rate(&mut slot, bps, 1400, 28);
+            assert_eq!(slot.as_ref().unwrap().bytes_per_second, bps / 4 * 1400 / 1428);
+        }
+    }
+
     #[test]
     fn live_bitrate_replaces_startup_budget_and_discards_old_debt() {
         let mut pacer = VideoPacer::new(25_000_000); // 100 Mbps session
