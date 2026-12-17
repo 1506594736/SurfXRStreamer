@@ -57,9 +57,11 @@ void vr_surfxr_self_test(){
     state.stereo_presented(std::make_shared<VrStereoFrame>(*selected));require(state.statistics().queued_presentations==before);
     state.stereo_presented(selected);state.stereo_presented(selected);
     require(state.statistics().queued_presentations==before+1&&state.statistics().paired_queue_depth==3);
-    require(state.presentation_stereo()==successor);state.stereo_presented(successor);
-    const auto latest_candidate=state.presentation_stereo();require(latest_candidate!=newest);
-    state.stereo_presented(latest_candidate);require(state.presentation_stereo()==newest);state.stereo_presented(newest);
+    const auto skipped=state.statistics().paired_queue_skipped;
+    require(state.presentation_stereo()==newest&&state.statistics().paired_queue_depth==3);
+    require(state.presentation_stereo()==newest); // A failed submit does not consume the queue.
+    state.stereo_presented(newest);state.stereo_presented(successor);
+    require(state.statistics().paired_queue_skipped==skipped+2&&state.statistics().paired_queue_depth==0);
     clock+=1'000'000'000;require(state.presentation_stereo()==newest);
     // A resumed/configured stream has its own reservoir and identity; an old
     // ACK with a reused timestamp/epoch cannot revive it during initial fill.

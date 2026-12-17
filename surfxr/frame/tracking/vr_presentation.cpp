@@ -19,17 +19,17 @@ std::shared_ptr<const VrStereoFrame> VrClientState::presentation_stereo(){
         // Until another image is due, resubmit the exact successfully presented
         // pair. Exposing stereo_ here would show a future image, then go back.
         presentation_candidate_=presented_stereo_;
-        const auto pending=std::find_if(presentation_.begin(),presentation_.end(),[&](const auto& pair){
-            return !have_presented_timestamp_||pair.frame->metadata->timestamp>last_presented_timestamp_;
-        });
-        if(pending!=presentation_.end()){
-            const auto stamp=pending->frame->metadata->timestamp;
-            // Upload timestamps use this headset's monotonic clock. Anchor a
-            // source timeline once, rather than delaying each frame from its
-            // jittered arrival: slack then absorbs a late packet automatically.
+        // After a missed display slot, present only the latest complete pair
+        // already due. Retain older leases until the actual XR acknowledgement.
+        for(const auto& pending:presentation_){
+            const auto stamp=pending.frame->metadata->timestamp;
+            if(have_presented_timestamp_&&stamp<=last_presented_timestamp_)continue;
             const auto delta=stamp>=playout_source_ns_?stamp-playout_source_ns_:0;
-            if(now>=playout_local_ns_&&delta<=now-playout_local_ns_)presentation_candidate_=pending->frame;
-            else ++stats_.playout_buffer_holds;
+            if(now<playout_local_ns_||delta>now-playout_local_ns_){
+                if(presentation_candidate_==presented_stereo_)++stats_.playout_buffer_holds;
+                break;
+            }
+            presentation_candidate_=pending.frame;
         }
     }
     return presentation_candidate_;

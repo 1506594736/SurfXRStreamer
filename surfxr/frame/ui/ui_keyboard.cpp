@@ -76,6 +76,12 @@ void VrUiModel::build_keys(){
     key(10,5,1.25f,"RALT",UiKey::RightAlt,true);key(11.25f,5,1.25f,"RWIN",UiKey::RightWindows,true);key(12.5f,5,1.25f,"MENU",UiKey::Menu);key(13.75f,5,1.25f,"RCTRL",UiKey::RightControl,true);
     key(15.5f,1,1,"INS",UiKey::Insert);key(16.5f,1,1,"HOME",UiKey::Home);key(17.5f,1,1,"PGUP",UiKey::PageUp);
     key(15.5f,2,1,"DEL",UiKey::Delete);key(16.5f,2,1,"END",UiKey::End);key(17.5f,2,1,"PGDN",UiKey::PageDown);
+    if(!shortcut_recording()){
+        // Reuse the ordered chord path, including modifier release on PC.
+        for(int i=0;i<3;++i)
+            keys_.push_back({(15.65f+i)/18.8f,rows[3],.93f/18.8f,.11f,
+                i==0?"SWAP":i==1?"WIN←":"WIN→","",UiKey::None,20+i});
+    }
     key(16.5f,4,1,"↑",UiKey::Up);key(15.5f,5,1,"←",UiKey::Left);key(16.5f,5,1,"↓",UiKey::Down);key(17.5f,5,1,"→",UiKey::Right);
     for(auto& item:keys_)if(item.key==UiKey::Shortcut)item.label=shortcut_label(input_preferences_.input_shortcuts.at(item.command-200));
 }
@@ -83,6 +89,13 @@ void VrUiModel::activate_key(std::size_t index,const UiEventCallback& events){
     if(index>=keys_.size())return;
     const auto key=keys_[index];
     if(activate_shortcut_key(key,events))return;
+    if(key.command>=20&&key.command<=22){
+        release_inputs(events);
+        UiEvent action;action.type=UiEventType::Key;action.key=UiKey::Shortcut;action.pressed=true;
+        action.shortcut[0]=static_cast<std::uint16_t>(ui_scan_code(key.command==20?UiKey::LeftAlt:UiKey::LeftWindows));
+        action.shortcut[1]=static_cast<std::uint16_t>(ui_scan_code(key.command==20?UiKey::Tab:key.command==21?UiKey::Left:UiKey::Right));
+        emit(events,action);return;
+    }
     if(key.command==1){shift_=!shift_;++revision_;return;}
     if(key.command==2){release_inputs(events);layout();return;}
     if(key.command==3){release_inputs(events);UiEvent e;e.type=UiEventType::ShowDashboard;emit(events,e);return;}

@@ -126,6 +126,12 @@ int vr_ui_self_test(){
     {Fixture f;std::set<UiKey> keys;for(const auto& k:f.model.keys())if(k.command==0&&k.key!=UiKey::None)require(keys.insert(k.key).second,"duplicate_physical_key");require(keys.size()==87,"exact_87_physical_keys");
         for(auto key:{UiKey::F12,UiKey::Pause,UiKey::CapsLock,UiKey::RightWindows,UiKey::Menu,UiKey::Insert,UiKey::Delete,UiKey::PageDown})require(keys.count(key)==1,"tkl_keyboard_key_group");
         for(auto key:{UiKey::NumLock,UiKey::Numpad0,UiKey::NumpadEnter,UiKey::VolumeMute,UiKey::Calculator})require(keys.count(key)==0,"tkl_omits_numpad_and_media");}++groups;
+    {Fixture f;f.key("SWAP");f.key("WIN←");f.key("WIN→");
+        std::vector<KeyboardShortcut> sent;
+        for(const auto& e:f.events)if(e.type==UiEventType::Key&&e.key==UiKey::Shortcut)sent.push_back(e.shortcut);
+        require(sent.size()==3&&sent[0][0]==0x38&&sent[0][1]==15&&sent[1][0]==0xe05b&&
+                sent[1][1]==0xe04b&&sent[2][1]==0xe04d,"window_chords");
+    }
     {Fixture f;f.key("LCTRL");f.key("C");require(std::any_of(f.events.begin(),f.events.end(),[](const auto& e){return e.type==UiEventType::Key&&e.key==UiKey::LeftControl&&e.pressed;}),"modifier_down");require(std::any_of(f.events.begin(),f.events.end(),[](const auto& e){return e.type==UiEventType::Key&&e.key==UiKey::C&&e.pressed;}),"modifier_letter_code");require(std::none_of(f.events.begin(),f.events.end(),[](const auto& e){return e.type==UiEventType::Text;}),"physical_keys_do_not_reset_modifiers_via_text");f.key("LCTRL");require(std::any_of(f.events.begin(),f.events.end(),[](const auto& e){return e.type==UiEventType::Key&&e.key==UiKey::LeftControl&&!e.pressed;}),"modifier_up");
         f.key("LSHIFT");require(f.model.shift(),"sticky_shift_visible");f.model.release_inputs({});require(!f.model.shift(),"release_clears_sticky_shift");}++groups;
     {Fixture f;f.key("LWIN");f.events.clear();f.key("DASHBOARD");

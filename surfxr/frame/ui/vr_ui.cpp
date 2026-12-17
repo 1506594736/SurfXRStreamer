@@ -377,7 +377,7 @@ void VrUiModel::update(const std::array<UiHand,2>& raw,float delta,const UiEvent
                     else{
                         h.last_drag_aim=in.aim;
                         // A neutral stick must not clamp a far/off-axis panel and teleport it.
-                        if(std::abs(in.stick_y)>.2f){
+                        if(std::abs(in.stick_y)>.2f&&std::abs(in.stick_y)>=std::abs(in.stick_x)){
                             const float depth=h.relative.position.z;
                             const float next=std::clamp(depth-std::clamp(in.stick_y,-1.f,1.f)*delta,std::min(depth,-5.f),std::max(depth,-.35f));
                             h.relative.position.z=next;
@@ -385,7 +385,7 @@ void VrUiModel::update(const std::array<UiHand,2>& raw,float delta,const UiEvent
                         panel.pose=normalized_pose(ui_compose(in.aim,h.relative));
                         if(h.drag==4&&keyboard_binding_)keyboard_offset_=normalized_pose(ui_compose(ui_inverse(keyboard_attachment_),panel.pose));
                         ++drag_updates_;
-                        if(std::abs(in.stick_x)>.2f){const float ratio=panel.height/panel.width;panel.width=std::clamp(panel.width*std::exp(in.stick_x*delta),kUiMinPanelWidthM,kUiMaxPanelWidthM);panel.height=panel.width*ratio;++scale_updates_;++revision_;}
+                        if(std::abs(in.stick_x)>.2f&&std::abs(in.stick_x)>std::abs(in.stick_y)){const float ratio=panel.height/panel.width;panel.width=std::clamp(panel.width*std::exp(in.stick_x*delta),kUiMinPanelWidthM,kUiMaxPanelWidthM);panel.height=panel.width*ratio;++scale_updates_;++revision_;}
                     }
                 }
             }else{h.drag=-1;h.adjust=-1;}
@@ -439,7 +439,8 @@ void VrUiModel::update(const std::array<UiHand,2>& raw,float delta,const UiEvent
                 if(free)emit(events,move);
                 if(pressed&&free){focus_source_=panel.source_id;focus_panel_=panel.panel_id;button_event_=move;button_event_.type=UiEventType::PointerButton;button_event_.button=0;button_hand_=static_cast<int>(i);press_hit_=hit;drag_origin_=raw_hit;press_seconds_=drag_seconds_=0;mouse_down_=false;}
                 if(h.armed&&in.right_click&&!h.right_click&&free&&!pressed){auto click=move;click.type=UiEventType::PointerButton;click.button=1;click.pressed=true;emit(events,click);click.pressed=false;emit(events,click);}
-                if((captured_hand<0||captured_hand==static_cast<int>(i))&&(button_hand_<0||button_hand_==static_cast<int>(i))&&!in.grip&&std::abs(in.stick_y)>.2f){auto scroll=move;scroll.type=UiEventType::Scroll;scroll.scroll_y=std::copysign((std::min(std::abs(in.stick_y),1.f)-.2f)/.8f,in.stick_y)*delta*1440.f;emit(events,scroll);}
+                if((captured_hand<0||captured_hand==static_cast<int>(i))&&(button_hand_<0||button_hand_==static_cast<int>(i))&&!in.grip&&std::abs(in.stick_y)>.2f){auto scroll=move;scroll.type=UiEventType::Scroll;const float amount=(std::min(std::abs(in.stick_y),1.f)-.2f)/.8f;
+                    scroll.scroll_y=std::copysign(amount*(.35f+.65f*amount),in.stick_y)*delta*1440.f;emit(events,scroll);}
             }
         }
         h.select=in.select;h.grip=in.grip;h.menu=in.menu;h.right_click=in.right_click;
