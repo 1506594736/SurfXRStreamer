@@ -117,3 +117,10 @@ Frame network discovery previously treated a 200 ms `ip`/`iw` timeout as an empt
 Left View releases below 800 ms now keep the click path, including 501–799 ms. The 30 ms debounce and 350 ms double-click window are unchanged. An 800 ms hold in VR opens settings once. Right Menu keeps its existing thresholds.
 
 On an established unified control or keepalive timeout, the mode owner releases old readers and UDP bindings before requesting fresh admission. Retry delays are 250, 500, 1000 and 2000 ms, with a 15 s retry scheduling window and the existing per-handshake limits. Only new video renews the attempt budget. No retry on clean peer close, failed authentication, user cancellation or PC stop. This adds no wait on a healthy switch. Verify Wi-Fi interruption, PC disconnect, cancellation during retry and rapid desktop/VR switches on hardware.
+
+## P1 串流与控制
+
+- Frame 仍按源时间线播放。错过显示时隙后，一次选择已到期的最新完整双眼画面，保留未来帧和原三槽上限。实际呈现确认前不释放引用。正常到帧不增加等待。
+- 自动画质只在五秒内至少 60 个有效样本且最近两秒有数据时给出建议。样本中断超过两秒后重新统计，最多保存 180 条。网络耗时是估算值，缺失时保留原设置。应用按钮会写入固定码率及两种分辨率和刷新率，用户自行决定何时重启 SteamVR。
+- 后台音频每两秒最多发起一次异步查询，仅在取得新设备或静音策略发生变化时重新打开。查询失败保留当前采集。直连只在跟随默认设备时检查切换。退出时只恢复仍处于应用所设状态的音量或静音。
+- 统一 VR 编码按实际 D3D 适配器选择 NVENC、AMF 或 oneVPL。保留最多四份源元数据，时间戳无法匹配时丢弃并请求关键帧。桌面保留 NVIDIA 原路径，无 NVIDIA 时 AMD 和 Intel 使用 NV12 上传。最多四份待匹配时间戳，无输出时等待下次输入，超限或错序停止该编码器，防止画面错配。该路径有额外的显存回读及转换开销。
