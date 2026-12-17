@@ -28,7 +28,7 @@ constexpr Reason reasons[] = {
    "Select UDP transport in the PC SURFXR Streamer, then reconnect with SteamVR."},
   {"surfxr_incompatible_server_version", "SURFXR protocol version mismatch",
    "The PC SURFXR Streamer's protocol does not match the selected Frame backend version.",
-   "Disconnect, select the matching SURFXR v20 or v21 backend, then reconnect with SteamVR."},
+   "Update both SurfXR clients to matching versions and reconnect."},
   {"surfxr_handshake_timeout", "SURFXR handshake timed out",
    "The PC did not finish the SURFXR control handshake before its deadline.",
    "Check the PC IP, trust this Frame in the SURFXR client list and confirm PC SteamVR is running."},

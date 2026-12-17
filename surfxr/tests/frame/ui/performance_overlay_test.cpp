@@ -54,6 +54,13 @@ int main(int argc,char** argv){
     surfxr_statistics_test();
     using P=surfxr::PerformanceOverlay;P stats;
     const auto check=[](bool ok){if(!ok)throw std::runtime_error("performance_overlay_test_failed");};
+    stats.observe(100'000'000,1,0,0,0,0,200'000);
+    stats.observe(200'000'000,1,0,0,0,0,200'000);
+    stats.observe(350'000'000,2,0,0,0,0,125'000);
+    const auto delivered=stats.delivery(350'000'000);
+    check(delivered.repeats==1&&delivered.submits==3&&delivered.mbps==4.0);
+    check(stats.delivery(3'000'000'000).mbps<0);
+    stats.reset();
     stats.observe(1'000'000'000,7,900'000'000,990'000'000,1'010'000'000);
     check(stats.summary(P::NewFrame,1'000'000'000).count==0);
     check(stats.summary(P::PoseToDisplay,1'000'000'000).mean==110);

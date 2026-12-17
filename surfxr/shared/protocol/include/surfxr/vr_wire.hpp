@@ -45,6 +45,8 @@ struct VrVideoMetadata {
     std::uint32_t render_width=0,render_height=0;
     bool linear_layout=false;
     GazeAtlas gaze_atlas;
+    // Local-only telemetry for one complete picture. Never serialized.
+    std::uint64_t video_payload_bytes=0;
 };
 enum class SessionCommand { AddMonitor, RemoveMonitor, Keyframe, Restart };
 struct SessionControlCommand { SessionCommand type=SessionCommand::Keyframe; };

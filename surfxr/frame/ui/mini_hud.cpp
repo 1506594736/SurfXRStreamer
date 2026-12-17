@@ -1,4 +1,5 @@
 #include "surfxr/mini_hud.hpp"
+#include "surfxr/localization.hpp"
 #include <cmath>
 #include <cstdio>
 
@@ -67,10 +68,16 @@ VideoFrame MiniHud::raster(const PerformanceOverlay& values,std::uint64_t now,st
         pixel[0]=10;pixel[1]=18;pixel[2]=28;pixel[3]=174;
     }
     const auto text=contents(values,now,preferences,surfxr);
-    for(unsigned row=0;row<text.count;++row)
+    for(unsigned row=0;row<text.count;++row){
+        auto line=text.lines[row];
+        if(i18n::system_language()==i18n::Language::Chinese&&line.size()>10){
+            const auto label=line.substr(0,10);
+            line=i18n::translate(label.find("FRAME")==0?"FRAME TIME":label)+line.substr(10);
+        }
         ui_text(frame.rgba.data(),width,height,frame.stride,padding,padding+row_height*row,
-                text.lines[row].c_str(),2,row?std::array<std::uint8_t,4>{236,243,251,255}:
+                line.c_str(),2,row?std::array<std::uint8_t,4>{236,243,251,255}:
                                              std::array<std::uint8_t,4>{109,226,198,255});
+    }
     return frame;
 }
 

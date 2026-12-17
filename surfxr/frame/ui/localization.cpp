@@ -27,6 +27,11 @@ std::string translate(std::string_view text) {
 #include "translations_zh.hpp"
     };
     if(const auto found=catalog.find(normalized(text));found!=catalog.end())return found->second;
+    constexpr std::string_view stopped="The viewer stopped during ";
+    if(text.substr(0,stopped.size())==stopped&&text.find("; no recognized failure reason was reported.")!=text.npos){
+        const auto stage=text.substr(stopped.size(),text.find(';')-stopped.size());
+        return translate("Streaming client exited")+" ("+std::string(stage)+")";
+    }
     // Translate separated presentation fragments, never IPC fields or addresses.
     for(const auto separator:{std::string_view(" | "),std::string_view(": ")}) {
         const auto at=text.find(separator);

@@ -181,7 +181,7 @@ SessionResult attempt(const SessionOptions& options,const SessionCallbacks& call
                 if(!configured){request_idr();return;}
                 if(idr)corrupted=false;
                 if(corrupted){++receive.reference_skips;request_idr();return;}
-                auto meta=ledger.metadata(tracking_stamp,config.width,config.height,now_ns(),stamp);
+                auto meta=ledger.metadata(tracking_stamp,config.width,config.height,now_ns(),stamp,r.remaining());
                 if(meta&&header.has_views){auto exact=std::make_shared<VrVideoMetadata>(*meta);exact->eye_poses=header.poses;exact->fov=header.fov;meta=std::move(exact);}
                 if(meta&&gaze_streaming){auto exact=std::make_shared<VrVideoMetadata>(*meta);exact->linear_layout=false;exact->gaze_atlas=config.gaze_atlas;
                     for(unsigned eye=0;eye<2;++eye){exact->regions[eye].x=static_cast<std::int32_t>(header.crops[eye][0]);exact->regions[eye].y=static_cast<std::int32_t>(header.crops[eye][1]);}meta=std::move(exact);}

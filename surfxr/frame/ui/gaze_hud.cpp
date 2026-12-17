@@ -1,6 +1,7 @@
 #include "surfxr/gaze_hud.hpp"
 #include "ui_helpers.hpp"
 #include <cmath>
+#include "surfxr/localization.hpp"
 #include <cstdio>
 
 namespace surfxr {
@@ -45,10 +46,12 @@ void GazeHud::raster(VideoFrame& frame,const GazeHudState& gaze,std::uint64_t no
     fill(14,292,692,1,{45,58,73,255});
     const char* state=gaze.active?(gaze.requested?"ACTIVE":"STOPPING"):
         !gaze.requested?"OFF":!gaze.supported?"UNAVAILABLE":"WAITING";
-    char line[96];std::snprintf(line,sizeof(line),"GAZE %s | BLUE LIVE / AMBER VIDEO",state);
+    char line[160];std::snprintf(line,sizeof(line),"%s | %s",i18n::translate(state).c_str(),
+        i18n::translate("GAZE: BLUE LIVE / AMBER VIDEO").c_str());
     text(14,302,line);
-    if(gaze.active)std::snprintf(line,sizeof(line),"CENTER %uX%u | BASE %uX%u | EYE %uX%u",
-        gaze.focus_width,gaze.focus_height,gaze.base_width,gaze.base_height,gaze.eye_width,gaze.eye_height);
+    if(gaze.active)std::snprintf(line,sizeof(line),"%s %uX%u | %s %uX%u | %s %uX%u",
+        i18n::translate("CENTER").c_str(),
+        gaze.focus_width,gaze.focus_height,i18n::translate("BASE").c_str(),gaze.base_width,gaze.base_height,i18n::translate("FULL EYE").c_str(),gaze.eye_width,gaze.eye_height);
     else std::snprintf(line,sizeof(line),"VIDEO CROP -- | LIVE / VIDEO COORDINATES: EYE UV 0..1");
     text(14,329,line);
     for(unsigned eye=0;eye<2;++eye){
@@ -71,14 +74,14 @@ void GazeHud::raster(VideoFrame& frame,const GazeHudState& gaze,std::uint64_t no
                 mark(gaze.center_x[eye]+rx*std::cos(angle),gaze.center_y[eye]+ry*std::sin(angle),0,crop);
             }
             mark(gaze.center_x[eye],gaze.center_y[eye],1,crop);
-            std::snprintf(line,sizeof(line),"VIDEO %.2f %.2f",gaze.center_x[eye],gaze.center_y[eye]);
+            std::snprintf(line,sizeof(line),"%s %.2f %.2f",i18n::translate("VIDEO").c_str(),gaze.center_x[eye],gaze.center_y[eye]);
         }else std::snprintf(line,sizeof(line),"VIDEO --");
         text(x+142,y+27,line,2,crop);
         std::array<float,2> point{};
         if(live_point(gaze,eye,now,point)){
             mark(point[0],point[1],3,live);
-            std::snprintf(line,sizeof(line),"LIVE  %.2f %.2f",point[0],point[1]);text(x+142,y+2,line,2,live);
-            std::snprintf(line,sizeof(line),"AGE %llu MS",static_cast<unsigned long long>((now-gaze.sample.sampled_monotonic_ns)/1'000'000));
+            std::snprintf(line,sizeof(line),"%s %.2f %.2f",i18n::translate("LIVE").c_str(),point[0],point[1]);text(x+142,y+2,line,2,live);
+            std::snprintf(line,sizeof(line),"%s %llu ms",i18n::translate("AGE").c_str(),static_cast<unsigned long long>((now-gaze.sample.sampled_monotonic_ns)/1'000'000));
         }else{
             text(x+142,y+2,"LIVE INVALID",2,muted);std::snprintf(line,sizeof(line),"NO FRESH SAMPLE");
         }

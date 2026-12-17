@@ -32,19 +32,12 @@ int main(int argc,char** argv) {
     for(const auto* locale:{"","en_US.UTF-8","fr-FR","C","POSIX","zhong"})
         require(language_from_locale(locale)==Language::English);
     const bool chinese=!(argc>1&&std::string(argv[1])=="--english");
-    require(steamvr_language_from_log("old Web language is english\nnew Web language is schinese\n")=="schinese");
-    require(language_from_locale("schinese")==Language::Chinese);
-    require(language_from_locale("tchinese")==Language::Chinese);
-    require(steamvr_language_from_log("Web language is ../../private\n").empty());
-#ifdef SURFXR_FRAME_TEXT
-    fs::create_directories(root/"openvr");
-    {std::ofstream paths(root/"openvr/openvrpaths.vrpath");paths<<"{\"log\":[\""<<root.generic_string()<<"\"]}";}
-    {std::ofstream log(root/"vrserver.txt");log<<"Web language is "<<(chinese?"schinese":"german")<<'\n';}
-    select_language("auto"); // Linux language environment cannot override SteamVR.
-#else
+    require(language_selection()=="zh-CN"&&system_language()==Language::Chinese);
     select_language(chinese?"zh-CN":"en");
-#endif
     require(system_language()==(chinese?Language::Chinese:Language::English));
+    for(const auto* label:{"Trust Frame on the PC","Desktop switch timed out","PC + LINK","RX TO DEC",
+            "GAZE: BLUE LIVE / AMBER VIDEO","APPLYING","REUSED / SUBMITS","NEW FPS","LAST 2S (MS)"})
+        require((translate(label)!=label)==chinese);
     require(translate("Desktop")== (chinese?"桌面":"Desktop"));
     require(translate("Dynamic Foveated Streaming")== (chinese?"动态注视点串流":"Dynamic Foveated Streaming"));
     require(translate("IME MODE")== (chinese?"中文 / 英文":"IME MODE"));

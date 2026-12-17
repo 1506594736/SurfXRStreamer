@@ -4,12 +4,11 @@ use std::{cell::Cell, collections::HashMap, path::Path, sync::LazyLock};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Language {
-    #[default]
-    System,
     English,
+    #[default]
     SimplifiedChinese,
 }
-thread_local! { static LANGUAGE: Cell<Language> = const { Cell::new(Language::System) }; }
+thread_local! { static LANGUAGE: Cell<Language> = const { Cell::new(Language::SimplifiedChinese) }; }
 static CHINESE: LazyLock<HashMap<String, String>> = LazyLock::new(|| {
     let mut result = HashMap::new();
     for source in [
@@ -27,29 +26,7 @@ static CHINESE: LazyLock<HashMap<String, String>> = LazyLock::new(|| {
 });
 
 pub fn language() -> Language {
-    match LANGUAGE.get() {
-        Language::System => system_language(),
-        selected => selected,
-    }
-}
-fn locale_language(locale: &str) -> Language {
-    if locale.split(['-', '_', '.', '@']).next().is_some_and(|v| v.eq_ignore_ascii_case("zh")) {
-        Language::SimplifiedChinese
-    } else { Language::English }
-}
-fn system_language() -> Language {
-    #[cfg(windows)]
-    {
-        #[link(name = "kernel32")]
-        unsafe extern "system" { fn GetUserDefaultLocaleName(name: *mut u16, length: i32) -> i32; }
-        let mut name = [0u16; 85];
-        let count = unsafe { GetUserDefaultLocaleName(name.as_mut_ptr(), name.len() as i32) };
-        if count > 1 { return locale_language(&String::from_utf16_lossy(&name[..count as usize - 1])); }
-    }
-    for key in ["LC_ALL", "LC_MESSAGES", "LANG"] {
-        if let Ok(value) = std::env::var(key) { if !value.is_empty() { return locale_language(&value); } }
-    }
-    Language::English
+    LANGUAGE.get()
 }
 fn normalize(text: &str) -> String {
     text.split_whitespace()
@@ -105,12 +82,10 @@ pub fn selector(ui: &mut Ui) -> bool {
     let mut selected = LANGUAGE.get();
     ComboBox::from_id_salt("dashboard_language")
         .selected_text(match selected {
-            Language::System => "System / 系统语言",
             Language::English => "English",
             Language::SimplifiedChinese => "简体中文",
         })
         .show_ui(ui, |ui| {
-            ui.selectable_value(&mut selected, Language::System, "System / 系统语言");
             ui.selectable_value(&mut selected, Language::English, "English");
             ui.selectable_value(&mut selected, Language::SimplifiedChinese, "简体中文");
         });
@@ -140,13 +115,12 @@ pub fn load(path: &Path) {
     set_language(match value.as_ref().and_then(|v| v["language"].as_str()) {
         Some("zh-CN") => Language::SimplifiedChinese,
         Some("en") => Language::English,
-        _ => Language::System,
+        _ => Language::SimplifiedChinese,
     });
 }
 
 pub fn save(path: &Path) -> std::io::Result<()> {
     let value = match LANGUAGE.get() {
-        Language::System => "system",
         Language::English => "en",
         Language::SimplifiedChinese => "zh-CN",
     };
@@ -163,6 +137,7 @@ mod tests {
     fn language_switch_preserves_unknown_values_and_bilingual_search() {
         set_language(Language::SimplifiedChinese);
         assert_eq!(tr("Quick setup"), "快捷设置");
+        assert_eq!(tr("Less"), "收起");
         assert_eq!(
             tr("Steam Streaming Microphone"),
             "Steam Streaming Microphone"
@@ -200,16 +175,16 @@ mod tests {
         assert_eq!(language(), Language::SimplifiedChinese);
         std::fs::write(&path, b"broken json").unwrap();
         load(&path);
-        assert_eq!(language(), system_language());
-    }
-
-    #[test]
-    fn system_locale_uses_supported_language_or_english() {
-        for locale in ["zh-CN", "zh_TW.UTF-8", "ZH-hans", "zh"] {
-            assert_eq!(locale_language(locale), Language::SimplifiedChinese);
+        assert_eq!(language(), Language::SimplifiedChinese);
+        for old in ["system", "fr", "auto"] {
+            std::fs::write(&path, serde_json::json!({"language": old}).to_string()).unwrap();
+            load(&path);
+            assert_eq!(language(), Language::SimplifiedChinese);
         }
-        for locale in ["en-US", "ja-JP", "de_DE", "", "zhong"] {
-            assert_eq!(locale_language(locale), Language::English);
-        }
+        set_language(Language::English);
+        save(&path).unwrap();
+        set_language(Language::SimplifiedChinese);
+        load(&path);
+        assert_eq!(language(), Language::English);
     }
 }

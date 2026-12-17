@@ -118,7 +118,7 @@ struct Window {
       gtk_combo_box_text_remove_all(GTK_COMBO_BOX_TEXT(host)); gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(host),"");
       choices = connection["candidates"];
       for (size_t i = 0; i < choices.size(); ++i) {
-        auto choice = choices.at(i); auto id = std::to_string(i), label = choice["host"].text()+" ("+choice["kind"].text()+" / "+choice["interface"].text()+")";
+        auto choice = choices.at(i); auto id = std::to_string(i), label = choice["host"].text()+" ("+i18n::translate(choice["kind"].text())+" / "+choice["interface"].text()+")";
         gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(host),id.c_str(),label.c_str());
       }
       gtk_entry_set_text(GTK_ENTRY(gtk_bin_get_child(GTK_BIN(host))),endpoint["host"].text().c_str());
@@ -167,7 +167,7 @@ static int desktop_window_once(const Paths& paths,bool& reload) {
   auto* actions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,8); gtk_box_pack_start(GTK_BOX(box),actions,false,false,0);
   w.desktop = button(actions,"Desktop",G_CALLBACK(Window::action),&w); w.vr = button(actions,"VR",G_CALLBACK(Window::action),&w); w.stop = button(actions,"Disconnect",G_CALLBACK(Window::action),&w); w.find = button(actions,"Find PCs",G_CALLBACK(Window::action),&w);
   w.language=gtk_combo_box_text_new();
-  for(auto item:{std::pair{"auto","Language: SteamVR"},std::pair{"zh-CN","简体中文"},std::pair{"en","English"}})
+  for(auto item:{std::pair{"zh-CN","简体中文"},std::pair{"en","English"}})
     gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(w.language),item.first,i18n::translate(item.second).c_str());
   gtk_combo_box_set_active_id(GTK_COMBO_BOX(w.language),i18n::language_selection().c_str());
   gtk_box_pack_start(GTK_BOX(box),w.language,false,false,0);
@@ -175,7 +175,7 @@ static int desktop_window_once(const Paths& paths,bool& reload) {
     auto& window=*static_cast<Window*>(pointer);
     if(const char* selected=gtk_combo_box_get_active_id(combo)) {
       try{i18n::select_language(selected);window.reload=true;gtk_widget_destroy(window.window);}
-      catch(const std::exception&){gtk_label_set_text(GTK_LABEL(window.message),"Could not save language.");}
+      catch(const std::exception&){gtk_label_set_text(GTK_LABEL(window.message),i18n::translate("Could not save language.").c_str());}
     }
   }),&w);
   gtk_box_pack_start(GTK_BOX(box),gtk_label_new(i18n::translate("SurfXR uses one paired connection for Desktop and SteamVR. Video settings sync with the PC.").c_str()),false,false,0);

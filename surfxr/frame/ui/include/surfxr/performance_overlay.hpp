@@ -9,17 +9,18 @@ namespace surfxr {
 // timestamps from the PC are identities only, never a clock to subtract from.
 class PerformanceOverlay {
 public:
-    struct Summary {double mean=0,p95=0,variance=0,stddev=0;unsigned count=0;};
+    struct Summary {double mean=0,p95=0,p99=0,variance=0,stddev=0;unsigned count=0;};
     enum Metric {NewFrame,Submit,PoseToDisplay,DecodeToDisplay,Count};
-    struct Sample {std::uint64_t time=0;std::array<double,Count> values{-1,-1,-1,-1};};
+    struct Sample {std::uint64_t time=0,bytes=0;bool fresh=false;std::array<double,Count> values{-1,-1,-1,-1};};
     void reset(){*this=PerformanceOverlay{};}
     void observe(std::uint64_t now,std::uint64_t frame_id,std::uint64_t pose,
-                 std::uint64_t decoded,std::uint64_t predicted_display,std::uint64_t origin_epoch=0){
+                 std::uint64_t decoded,std::uint64_t predicted_display,std::uint64_t origin_epoch=0,std::uint64_t bytes=0){
         if(last_submit_&&(origin_epoch!=last_epoch_||now<=last_submit_||now-last_submit_>2'000'000'000ull))reset();
         Sample sample;sample.time=now;
         if(last_submit_)sample.values[Submit]=double(now-last_submit_)/1e6;
         if(!last_new_||frame_id!=last_id_){
             if(last_new_)sample.values[NewFrame]=double(now-last_new_)/1e6;
+            sample.fresh=true;sample.bytes=bytes;
             last_new_=now;last_id_=frame_id;
         }
         // Missing/invalid prediction or source times stay unavailable, not 0ms.
@@ -29,6 +30,21 @@ public:
             sample.values[DecodeToDisplay]=double(predicted_display-decoded)/1e6;
         samples_[next_]=sample;next_=(next_+1)%samples_.size();last_submit_=now;last_epoch_=origin_epoch;
     }
+    struct Delivery {unsigned submits=0,repeats=0;double mbps=-1;};
+    Delivery delivery(std::uint64_t now)const {
+        Delivery result;
+        std::uint64_t first=0,last=0,bytes=0,first_bytes=0;
+        for(const auto& item:samples_)if(item.time&&now>=item.time&&now-item.time<=2'000'000'000ull){
+            ++result.submits;
+            if(!item.fresh)++result.repeats;
+            if(!first||item.time<first){first=item.time;first_bytes=item.bytes;}
+            last=std::max(last,item.time);bytes+=item.bytes;
+        }
+        // The first sample precedes the open measurement interval.
+        if(last-first>=250'000'000&&bytes>first_bytes)
+            result.mbps=double(bytes-first_bytes)*8000.0/double(last-first);
+        return result;
+    }
     Summary summary(Metric metric,std::uint64_t now)const {
         std::array<double,512> values{};Summary result;
         for(const auto& item:samples_)if(item.time&&now>=item.time&&now-item.time<=2'000'000'000ull){
@@ -36,6 +52,7 @@ public:
             if(value>=0&&std::isfinite(value)){values[result.count++]=value;result.mean+=value;}
         }
         if(result.count){result.mean/=result.count;std::sort(values.begin(),values.begin()+result.count);
+            result.p99=values[(result.count*99+99)/100-1];
             result.p95=values[(result.count*95+99)/100-1];
             for(unsigned i=0;i<result.count;++i){const auto delta=values[i]-result.mean;result.variance+=delta*delta;}
             result.variance/=result.count;result.stddev=std::sqrt(result.variance);}

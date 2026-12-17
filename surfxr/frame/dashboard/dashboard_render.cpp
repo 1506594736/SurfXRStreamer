@@ -48,8 +48,8 @@ void render(Canvas& canvas, const Status& s, int hover, int pressed, const std::
   const auto size=[](unsigned w,unsigned h){return w&&h?std::to_string(w)+"x"+std::to_string(h):std::string("--");};
   const auto gaze_label=gaze_active?"GAZE ACTIVE":gaze.gaze_state=="unavailable"?"GAZE UNAVAILABLE - NORMAL STREAM":
       gaze.values[3]==0?"GAZE OFF":"GAZE ON - WAITING FOR VR";
-  const std::string geometry=gaze_active?std::string("  |  Center ")+size(gaze.focus_width,gaze.focus_height)+
-      "  |  Base "+size(gaze.base_width,gaze.base_height)+"  |  Full eye "+size(gaze.eye_width,gaze.eye_height):"";
+  const std::string geometry=gaze_active?"  |  "+i18n::translate("CENTER")+" "+size(gaze.focus_width,gaze.focus_height)+
+      "  |  "+i18n::translate("BASE")+" "+size(gaze.base_width,gaze.base_height)+"  |  "+i18n::translate("FULL EYE")+" "+size(gaze.eye_width,gaze.eye_height):"";
   text(cr,fit(cr,connection_failure?s.failure_action:startup_failure?"Select SteamVR to retry, or continue using Desktop.":std::string(gaze_label)+geometry,failure ? 17 : 19,780),
        80,232,failure ? 17 : 19,failure ? Color{1.,0.80,0.55} : gaze_active?mint:muted,true);
 
@@ -143,7 +143,7 @@ void render(Canvas& canvas, const Status& s, int hover, int pressed, const std::
     } else {
       const double font=row_index>=0?(binary(rows[row_index])?(rows[row_index].family==SettingFamily::Stream&&rows[row_index].id==5?16:18):26):is_diagnostics_button(i)?15:is_page_button(i)?17:i>=27?18:21;
       const char* title=row_index>=0&&binary(rows[row_index])?choice_label(rows[row_index],i%2!=0):
-        i==31?(i18n::language_selection()=="auto"?"Language: SteamVR":i18n::language_selection()=="zh-CN"?"Language: 简体中文":"Language: English"):
+        i==31?(i18n::language_selection()=="zh-CN"?"Language: 简体中文":"Language: English"):
         i==28?"PC address":i==27?(connection.remember_last_ip?"Remember PC: On":"Remember PC: Off"):b.title;
       const auto title_width=text_width(cr,title,font);
       text(cr, title, b.x + (b.w - title_width) / 2, b.y + (b.h + font * .7) / 2,

@@ -426,7 +426,7 @@ void XrDisplay::Impl::frame(const std::atomic_bool& stop) {
                     // Original matched tracking query, not the later pose
                     // attachment time; all subtraction stays on Frame.
                     performance_.observe(clock_ns(after_end),vr->metadata->timestamp,vr->pose_query_monotonic_ns,
-                                         oldest,predicted_monotonic_ns(state.predictedDisplayTime),vr->origin_epoch);
+                                         oldest,predicted_monotonic_ns(state.predictedDisplayTime),vr->origin_epoch,vr->metadata->video_payload_bytes);
                 }
                 if(vr->pose_sampled_monotonic_ns&&submitted_ns>=vr->pose_sampled_monotonic_ns){
                     const auto age=double(submitted_ns-vr->pose_sampled_monotonic_ns)/1'000'000.;

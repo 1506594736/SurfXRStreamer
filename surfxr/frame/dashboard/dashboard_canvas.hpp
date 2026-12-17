@@ -136,7 +136,7 @@ inline Status activate(const std::string& directory, const Status& status, int i
   if (!enabled(status, index)) return status;
   if(is_page_button(index)){auto updated=status;updated.settings_page=index==16?SettingsPage::Stream:index==17?SettingsPage::Image:index==34?SettingsPage::Devices:SettingsPage::Diagnostics;return updated;}
   if(is_diagnostics_button(index)){auto updated=status;updated.diagnostics_page=static_cast<DiagnosticsPage>(index-36);return updated;}
-  if(index==31){const auto selected=i18n::language_selection();i18n::select_language(selected=="auto"?"zh-CN":selected=="zh-CN"?"en":"auto");return status;}
+  if(index==31){const auto selected=i18n::language_selection();i18n::select_language(selected=="zh-CN"?"en":"zh-CN");return status;}
   if (index == exit_button) { stop_requested = 1; return status; }
   if (index == 28) return status; // The overlay owns SteamVR keyboard events.
   if (index == 26) return merge_status(request(directory, "discover"), status);

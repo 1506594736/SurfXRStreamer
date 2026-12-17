@@ -245,11 +245,11 @@ void VrUiModel::raster_settings(std::uint8_t* pixels,unsigned w,unsigned h,unsig
         const auto color=value.pending&&!bitrate?std::array<std::uint8_t,4>{255,203,115,255}:std::array<std::uint8_t,4>{165,194,216,255};
         // This is the selected limit, not an assertion about measured traffic.
         std::string info=setting_value(row.id,value.requested);
-        if(value.pending&&!bitrate)info+=" / APPLYING";
+        if(value.pending&&!bitrate)info=i18n::translate(info)+" / "+i18n::translate("APPLYING");
         text(row.x+.012f,row.y+.047f,info,value_scale,color,label_width);
         if(row.id==SettingId::VrGraphicsQuality){
             const auto* profile=surfxr_vr_quality_profile(static_cast<int>(value.requested));
-            std::string dimensions="BASE "+(profile?std::to_string(profile->render_width)+"X"+std::to_string(profile->render_height):"--")+"  OBS ";
+            std::string dimensions=i18n::translate("BASE")+" "+(profile?std::to_string(profile->render_width)+"X"+std::to_string(profile->render_height):"--")+"  "+i18n::translate("OBS")+" ";
             const auto& observed=remote_settings_.vr_dimensions;
             dimensions+=observed?std::to_string(observed->render_width)+"X"+std::to_string(observed->render_height):"--";
             text(row.x+.012f,row.y+.084f,dimensions,value_scale,color);
@@ -266,7 +266,7 @@ void VrUiModel::raster_settings(std::uint8_t* pixels,unsigned w,unsigned h,unsig
     box(monitors_x,monitors_y,monitors_width,controllers_height,{25,37,52,255});
     text(monitors_x+.012f,monitors_y+.015f,"PC DISPLAYS",label_scale,{228,238,248,255});
     const auto monitor_count=c.desktop_monitor_count?std::to_string(c.desktop_monitor_count):"--";
-    text(monitors_x+.012f,monitors_y+.047f,"OBS "+monitor_count+"  "+(c.monitor_pending?"WAITING FOR PC":c.vr_requested?"SHOW DESKTOP TO CHANGE":"STREAMER DISPLAY COUNT"),value_scale,{165,194,216,255},monitors_width*.72f);
+    text(monitors_x+.012f,monitors_y+.047f,i18n::translate("OBS")+" "+monitor_count+"  "+i18n::translate(c.monitor_pending?"WAITING FOR PC":c.vr_requested?"SHOW DESKTOP TO CHANGE":"STREAMER DISPLAY COUNT"),value_scale,{165,194,216,255},monitors_width*.72f);
     text(monitors_x+.012f,monitors_y+.084f,c.monitor_timed_out?"NO PC DISPLAY CHANGE - RETRY":"+ ADD DISPLAY / - REMOVE DISPLAY",value_scale,c.monitor_timed_out?std::array<std::uint8_t,4>{255,203,115,255}:std::array<std::uint8_t,4>{165,194,216,255},monitors_width*.72f);
     const auto monitor_enabled=monitor_actions_enabled(c);
     button(monitors_x+monitors_width*.745f,monitors_y+.012f,monitors_width*.115f,controllers_height-.024f,"-",monitor_enabled[0]);
