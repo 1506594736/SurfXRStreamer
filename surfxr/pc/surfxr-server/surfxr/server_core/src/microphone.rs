@@ -22,9 +22,7 @@ pub(crate) fn run(
         let mut attempt = || -> Result<()> {
             let (sink, source) = surfxr_audio::new_virtual_microphone_pair(config.devices.clone())?;
             #[cfg(windows)]
-            if let Some(previous_db) = surfxr_audio::cap_steam_microphone_boost_windows(&source)? {
-                info!("Steam microphone capture boost reduced: {previous_db} dB -> 0 dB");
-            }
+            let _restore_gain = surfxr_audio::cap_steam_microphone_boost_windows(&source)?;
             #[cfg(windows)]
             if let Ok(id) = surfxr_audio::get_windows_device_id(&source) {
                 ctx.events_sender

@@ -17,8 +17,19 @@ fn get_windows_device(device: &Device) -> Result<IMMDevice> {
     let device_name = device.name()?;
 
     unsafe {
-        // This will fail the second time is called, ignore the error
-        Com::CoInitializeEx(None, COINIT_MULTITHREADED).ok().ok();
+        // One COM apartment reference per thread, including periodic endpoint checks.
+        struct Apartment(bool);
+        impl Drop for Apartment {
+            fn drop(&mut self) {
+                if self.0 { unsafe { Com::CoUninitialize(); } }
+            }
+        }
+        thread_local! {
+            static APARTMENT: Apartment = Apartment(unsafe {
+                Com::CoInitializeEx(None, COINIT_MULTITHREADED).is_ok()
+            });
+        }
+        APARTMENT.with(|_| ());
 
         let imm_device_enumerator: IMMDeviceEnumerator =
             Com::CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
@@ -62,7 +73,36 @@ pub fn get_windows_device_id(device: &Device) -> Result<String> {
 
 // Steam's capture endpoint maps scalar 1.0 to +30 dB, not unity. Keep local
 // microphone gain meaningful and preserve attenuation/mute chosen by the user.
-pub fn cap_steam_microphone_boost_windows(device: &Device) -> Result<Option<f32>> {
+#[must_use]
+pub struct EndpointRestore {
+    endpoint: IAudioEndpointVolume,
+    gain: Option<(f32, f32)>,
+}
+fn unchanged_gain(current: f32, applied: f32) -> bool {
+    (current - applied).abs() < 0.001
+}
+#[test]
+fn preserve_manual_gain_adjustment() {
+    assert!(unchanged_gain(0.0, 0.0));
+    assert!(!unchanged_gain(-3.0, 0.0));
+    assert!(!unchanged_gain(f32::NAN, 0.0));
+}
+impl Drop for EndpointRestore {
+    fn drop(&mut self) {
+        unsafe {
+            // Never override a user's newer choice on the same endpoint.
+            if let Some((before, applied)) = self.gain {
+                if self.endpoint.GetMasterVolumeLevel().is_ok_and(|db| unchanged_gain(db, applied)) {
+                    self.endpoint.SetMasterVolumeLevel(before, &GUID::zeroed()).ok();
+                }
+            } else if self.endpoint.GetMute().is_ok_and(|v| v.as_bool()) {
+                self.endpoint.SetMute(false, &GUID::zeroed()).ok();
+            }
+        }
+    }
+}
+
+pub fn cap_steam_microphone_boost_windows(device: &Device) -> Result<Option<EndpointRestore>> {
     if !device.name()?.to_lowercase().contains("steam streaming microphone") {
         return Ok(None);
     }
@@ -78,22 +118,25 @@ pub fn cap_steam_microphone_boost_windows(device: &Device) -> Result<Option<f32>
         volume.GetVolumeRange(&mut minimum, &mut maximum, &mut step)?;
         ensure!(minimum <= 0.0 && maximum >= 0.0, "Virtual microphone lacks unity gain");
         volume.SetMasterVolumeLevel(0.0, &GUID::zeroed())?;
-        ensure!(volume.GetMasterVolumeLevel()? <= 0.001, "Virtual microphone boost remains enabled");
-        Ok(Some(previous_db))
+        let mut guard = EndpointRestore { endpoint:volume, gain:Some((previous_db,0.0)) };
+        let applied = guard.endpoint.GetMasterVolumeLevel()?;
+        guard.gain = Some((previous_db,applied));
+        ensure!(applied <= 0.001, "Virtual microphone boost remains enabled");
+        Ok(Some(guard))
     }
 }
 
 // device must be an output device
-pub fn set_mute_windows_device(device: &Device, mute: bool) -> Result<()> {
+pub fn mute_for_stream(device: &Device) -> Result<Option<EndpointRestore>> {
     unsafe {
         let imm_device = get_windows_device(device)?;
 
         let endpoint_volume = imm_device.Activate::<IAudioEndpointVolume>(CLSCTX_ALL, None)?;
 
-        endpoint_volume.SetMute(mute, &GUID::zeroed())?;
+        if endpoint_volume.GetMute()?.as_bool() { return Ok(None); }
+        endpoint_volume.SetMute(true, &GUID::zeroed())?;
+        Ok(Some(EndpointRestore { endpoint:endpoint_volume, gain:None }))
     }
-
-    Ok(())
 }
 
 pub fn is_same_device(device1: &Device, device2: &Device) -> bool {

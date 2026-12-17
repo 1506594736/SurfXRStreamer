@@ -43,10 +43,23 @@ pub(super) fn spawn(ctx: Arc<ConnectionContext>, initial_settings: &Settings, cl
                         continue;
                     };
 
+                    // Checked by the control loop (500 ms), never by the PCM callback.
+                    #[cfg(windows)]
+                    let follow = config.device.is_none().then(|| surfxr_audio::get_windows_device_id(&device).ok()).flatten();
                     if let Err(e) = surfxr_audio::record_audio_blocking(
                         Arc::new({
                             let client_hostname = client_hostname.clone();
-                            move || is_streaming(&client_hostname)
+                            move || {
+                                #[cfg(windows)]
+                                if let Some(previous) = &follow {
+                                    if surfxr_audio::new_output(None)
+                                        .and_then(|d| surfxr_audio::get_windows_device_id(&d))
+                                        .is_ok_and(|id| id != *previous) {
+                                        return false;
+                                    }
+                                }
+                                is_streaming(&client_hostname)
+                            }
                         }),
                         game_audio_sender.clone(),
                         &device,

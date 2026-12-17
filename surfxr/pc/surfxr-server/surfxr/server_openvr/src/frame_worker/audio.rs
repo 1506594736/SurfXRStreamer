@@ -155,7 +155,7 @@ pub extern "C" fn FrameDaemonMicrophone(
         let attempt = || -> surfxr_common::anyhow::Result<()> {
             let (sink, source) =
                 surfxr_audio::new_virtual_microphone_pair(microphone.devices.clone())?;
-            surfxr_audio::cap_steam_microphone_boost_windows(&source)?;
+            let _restore_gain = surfxr_audio::cap_steam_microphone_boost_windows(&source)?;
             surfxr_audio::play_audio_from(
                 &running,
                 &sink,

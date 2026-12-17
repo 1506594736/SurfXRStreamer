@@ -345,9 +345,9 @@ pub fn record_audio_blocking(
     )?;
 
     #[cfg(windows)]
-    if mute && device.supports_output() {
-        crate::windows::set_mute_windows_device(device, true).ok();
-    }
+    let _restore = if mute && device.supports_output() {
+        crate::windows::mute_for_stream(device).ok().flatten()
+    } else { None };
 
     let mut res = stream.play().to_any();
 
@@ -370,10 +370,6 @@ pub fn record_audio_blocking(
         info!("Audio capture send: dropped_bytes={dropped_bytes}, send_failures={send_failures}");
     }
 
-    #[cfg(windows)]
-    if mute && device.supports_output() {
-        set_mute_windows_device(device, false).ok();
-    }
 
     res
 }

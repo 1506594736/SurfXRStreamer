@@ -25,8 +25,12 @@ Audio::Audio(const std::wstring& endpoint,bool manage_mute){
         if(manage_mute){check(device->Activate(__uuidof(IAudioEndpointVolume),CLSCTX_ALL,nullptr,reinterpret_cast<void**>(volume_.GetAddressOf())),"desktop_audio_volume");check(volume_->GetMute(&previous_mute_),"desktop_audio_mute_state");}
     }catch(...){swr_free(&resampler_);throw;}
 }
-Audio::~Audio(){if(client_)client_->Stop();if(volume_&&overridden_)volume_->SetMute(previous_mute_,nullptr);swr_free(&resampler_);}
-void Audio::mute(bool mute){if(!volume_||mute==overridden_)return;check(volume_->SetMute(mute?TRUE:previous_mute_,nullptr),"desktop_audio_mute_failed");overridden_=mute;}
+Audio::~Audio(){if(client_)client_->Stop();BOOL muted=FALSE;if(volume_&&overridden_&&SUCCEEDED(volume_->GetMute(&muted))&&muted&&!previous_mute_)volume_->SetMute(FALSE,nullptr);swr_free(&resampler_);}
+void Audio::mute(bool mute){if(!volume_||mute==overridden_)return;BOOL actual=FALSE;
+    check(volume_->GetMute(&actual),"desktop_audio_mute_state");
+    if(mute)previous_mute_=actual;
+    if(!previous_mute_&&actual!=BOOL(mute))check(volume_->SetMute(mute,nullptr),"desktop_audio_mute_failed");
+    overridden_=mute;}
 Bytes Audio::poll(){
     Bytes output;UINT32 count=0;check(capture_->GetNextPacketSize(&count),"desktop_audio_packet_size");
     for(unsigned i=0;count&&i<8&&output.size()<=192000-76800;++i){

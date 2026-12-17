@@ -1,6 +1,7 @@
 #include "audio.hpp"
 #include "../desktop/diagnostics.hpp"
 #include <objbase.h>
+#include <future>
 namespace surfxr::daemon {
 using namespace surfxr::transport;using namespace surfxr::transport::desktop;
 using Clock=std::chrono::steady_clock;
@@ -9,10 +10,42 @@ AudioSession::AudioSession(Bytes config,AudioConfig select,MicrophoneRun run,std
     if(flags_&1)capture_=std::thread([this,select,send,refresh]{
         const auto com=CoInitializeEx(nullptr,COINIT_MULTITHREADED);
         auto next_error=Clock::now();
+        // One outstanding lookup at most. Never wait for Dashboard while polling WASAPI.
+        std::future<Bytes> lookup;
+        auto next_lookup=Clock::now()+std::chrono::seconds(2);
+        Bytes current=config_;
         while(!stop_.load()){
             try{
-                const auto config=refresh();wchar_t endpoint[4096]{};const auto flags=select(config.data(),config.size(),endpoint,4096);require(flags&4,"daemon_audio_endpoint_unavailable");Audio audio(endpoint,flags&8);
-                while(!stop_.load()){const auto allowed=playback_allowed_.load();audio.mute(allowed);auto pcm=audio.poll();if(allowed&&!pcm.empty())require(send(pcm),"daemon_audio_send_failed");Sleep(2);}
+                if(current.empty())current=refresh();
+                wchar_t endpoint[4096]{};
+                const auto flags=select(current.data(),current.size(),endpoint,4096);
+                current.clear();
+                require(flags&4,"daemon_audio_endpoint_unavailable");
+                Audio audio(endpoint,flags&8);
+                while(!stop_.load()){
+                    if(lookup.valid()&&lookup.wait_for(std::chrono::seconds(0))==std::future_status::ready){
+                        next_lookup=Clock::now()+std::chrono::seconds(2);
+                        try{
+                            auto updated=lookup.get();
+                            wchar_t next[4096]{};
+                            const auto policy=select(updated.data(),updated.size(),next,4096);
+                            if((policy&4)&&(wcscmp(endpoint,next)!=0||((flags^policy)&8))){
+                                current=std::move(updated);
+                                break; // restore the old endpoint before opening the new one
+                            }
+                        }catch(const std::exception&){ /* transient lookup failure, keep capture */ }
+                    }
+                    if(!lookup.valid()&&Clock::now()>=next_lookup){
+                        next_lookup=Clock::now()+std::chrono::seconds(2);
+                        try{lookup=std::async(std::launch::async,refresh);}
+                        catch(const std::system_error&){ /* retry on next poll interval */ }
+                    }
+                    const auto allowed=playback_allowed_.load();
+                    audio.mute(allowed);
+                    auto pcm=audio.poll();
+                    if(allowed&&!pcm.empty())require(send(pcm),"daemon_audio_send_failed");
+                    Sleep(2);
+                }
             }catch(const std::exception& error){if(Clock::now()>=next_error){report_failure(error,"daemon_audio_capture_failed");next_error=Clock::now()+std::chrono::seconds(5);}for(unsigned i=0;i<50&&!stop_.load();++i)Sleep(20);}
         }
         if(SUCCEEDED(com))CoUninitialize();
