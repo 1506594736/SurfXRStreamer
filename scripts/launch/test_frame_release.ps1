@@ -49,6 +49,12 @@ public class FakeSsh {
         Console.InputEncoding = new UTF8Encoding(false);
         Console.OutputEncoding = new UTF8Encoding(false);
         string log = Environment.GetEnvironmentVariable("SURFXR_RELEASE_FIXTURE_LOG");
+        if (Array.Exists(args, a => a.StartsWith("steamos@192.168.1.15"))) {
+            int identity = Array.IndexOf(args, "-i");
+            if (identity < 0 || args[identity + 1] != "offline fixture identity" ||
+                Array.IndexOf(args, "IdentitiesOnly=yes") < 0 ||
+                Array.IndexOf(args, "StrictHostKeyChecking=ask") < 0) return 44;
+        }
         if (args.Length > 0 && args[0] == "-S") {
             if (log != null) File.AppendAllText(log, "scp\n");
             return 0;
@@ -67,6 +73,7 @@ public class FakeSsh {
             // Dual-stack SSH defaults to a remote interface scope that Windows
             // cannot use. Only the identity query should request IPv4 explicitly.
             string ip = Array.IndexOf(args, "-4") >= 0 ? "192.0.2.1" : "fe80::1%wlanap";
+            if (target == "steamos@192.168.1.15" && ip == "192.0.2.1") ip = "192.168.1.15";
             if (Environment.GetEnvironmentVariable("SURFXR_RELEASE_FIXTURE_PAIRING_FAILURE") != null) ip = "";
             Console.WriteLine("{\"ok\":true,\"hostname\":\"frame-fixture\",\"ip\":\"" + ip + "\"}");
         } else if (command.StartsWith("umask 077;")) {
@@ -177,6 +184,33 @@ public class FakeSsh {
         $commandPlan.Contains(' --deploy inspect') -and $commandPlan.Contains(' --deploy install') -and
         $commandPlan.Contains('name=$(hostname') -and $commandPlan.Contains('"link":"direct"') -and
         $commandPlan.Contains($selected.Scp) -and $commandPlan.Contains('${REMOTE_ROOT}')) 'Plan contains shell, transfer, native commands, JSON and explicit dynamic root'
+    $devPlan = (Invoke-FrameRelease -Directory $fixtureRoot -Action install -Target steamos@192.168.1.15 -Python python -Link lan -Plan -DevkitProfile Preview -PairOnInstall) -join ' '
+    foreach ($flag in @('<Devkit identity>', 'StrictHostKeyChecking=ask', 'IdentitiesOnly=yes', 'PreferredAuthentications=publickey')) {
+        Assert-Check (([regex]::Matches($devPlan, [regex]::Escape($flag))).Count -eq 7) "Devkit: SSH and SCP both use $flag"
+    }
+    Assert-Check (!$devPlan.Contains($selected.Ssh) -and !$devPlan.Contains('devkit_rsa') -and
+        !$commandPlan.Contains('IdentitiesOnly=yes')) 'Devkit uses system SSH and redacts identity; manual mode unchanged'
+    foreach ($invalid in @('steamos@127.0.0.1','root@192.168.5.6','steamos@8.8.8.8','steamos@frame','steamos@10.1')) {
+        $failed=$false
+        try { Set-ReleaseDevkitTools @{} Preview $invalid $true } catch { $failed=$true }
+        Assert-Check $failed "Devkit rejects $invalid"
+    }
+    Assert-Check ((Get-Item -LiteralPath $env:SURFXR_RELEASE_FIXTURE_LOG).Length -eq 0) 'Devkit plan does not start SSH or SCP'
+    # Only the executable/identity selection is replaced in this child scope.
+    # Get-ReleaseTools has already selected the fixture argv recorders.
+    & {
+        function Set-ReleaseDevkitTools($Tools, $Profile, $Target, $Preview) {
+            Assert-Check ($Profile -eq 'Nested' -and !$Preview -and $Tools.Ssh -eq $selected.Ssh -and
+                $Tools.Scp -eq $selected.Scp) 'only mock tools in Devkit execution'
+            $Tools.Devkit = 'offline fixture identity'
+        }
+        Invoke-DashboardFrameRelease -ResultFile $dashboardResult -Directory $fixtureRoot -Target steamos@192.168.1.15 -Python python -Link lan -Action install -PairOnInstall -DevkitProfile Nested
+        $text = [System.IO.File]::ReadAllText($dashboardResult)
+        Assert-Check ($text.Contains('SURFXR_PAIR_ID ') -and $text.Contains('192.168.1.15') -and
+            !$text.Contains('offline fixture identity')) 'Devkit passes verified receipt without identity details'
+    }
+    $calls = @(Get-Content -LiteralPath $env:SURFXR_RELEASE_FIXTURE_LOG)
+    Assert-Check ($calls.Count -eq 7 -and $calls[1] -eq 'scp' -and $calls[-1].StartsWith('name=$(hostname')) 'Devkit validates transfer and pairs after installation'
     $previewId = [regex]::Match($commandPlan, 'releases/([a-f0-9]{32})').Groups[1].Value
     $expectedCommands = New-FrameReleaseCommands $fixtureRoot 'fixture@offline' direct $selected $previewId '${REMOTE_ROOT}'
     foreach ($name in @('Prepare','Permission','Verify','Inspect','Install','Request','Identity')) {
@@ -203,6 +237,8 @@ public class FakeSsh {
     }
     $entry = Join-Path $pcAdapter 'Install-Frame.ps1'
     $shell = "$env:SystemRoot/System32/WindowsPowerShell/v1.0/powershell.exe"
+    $devkitPreview = & $shell -NoProfile -File $entry -Action install -ReleaseDirectory $fixtureRoot -FrameSsh steamos@192.168.1.15 -PairOnInstall -DevkitProfile Preview -Plan
+    Assert-Check ($LASTEXITCODE -eq 0 -and ($devkitPreview -join ' ').Contains('<Devkit identity>')) 'packaged PC adapter accepts Devkit preview'
     $bundledPlan = & $shell -NoProfile -File $entry -Action install -ReleaseDirectory $fixtureRoot -FrameSsh fixture@localhost -PairOnInstall -Plan
     Assert-Check ($LASTEXITCODE -eq 0 -and ($bundledPlan -join ' ').Contains(' --deploy install')) 'packaged PC adapter accepts Dashboard plan arguments'
     & $shell -NoProfile -File $entry -Action install -ReleaseDirectory $fixtureRoot -FrameSsh fixture@localhost -PairOnInstall -DashboardResult $dashboardResult

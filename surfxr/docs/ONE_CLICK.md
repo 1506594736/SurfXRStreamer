@@ -32,3 +32,11 @@ The installer offers recent discovery requests and a background frame.local look
 ### Windows first run
 
 The welcome screen and Installation page use the same three steps. **Set up this PC** reuses Dashboard's authorized service worker for installation, LAN firewall rules and startup. It does not replace an installed service or change boot preferences. The optional SteamVR step uses the logged-in user's OpenVR registration and checks the result. Use **Manual PC controls** to stop and update an existing service after ending any active stream. Frame installation still requires explicit target selection and SSH verification. The third step explains how to connect from Frame.
+
+### SteamOS Devkit Client handoff (experimental, Windows)
+
+Valve owns discovery and **Register**. See [Valve's Frame setup](https://partner.steamgames.com/doc/steamhardware/steamframe/loadgames) and [ClientAPI in the reviewed source](https://gitlab.steamos.cloud/devkit/steamos-devkit/-/blob/9a1a28240c232e1ef9f8ec4202cddaf868e4bb0e/client/devkit_client/gui2/gui2.py). The local tool API exposes the selected device but no registration operation. Its endpoints and identity layout may change.
+
+PC Dashboard reads the selection only on request from the local tool at 127.0.0.1 port 32010. Before an explicit install, update or confirmed uninstall, it rechecks the selection and validates the tool's reported identity location. The adapter accepts only a fixed profile label and derives the path under LocalApplicationData. Windows OpenSSH handles the authentication and host prompt. No private key is copied into SurfXR or its settings. Plans use a placeholder and never contact Devkit Client or the headset. Use manual SSH for an unsupported tool, login or address.
+
+The existing release adapter verifies the ARM64 payload and runs the same native installation. Registration alone never grants SurfXR streaming access. An install still needs the authenticated identity receipt for the selected address and Dashboard confirmation of saved trust. No app is needed on Frame before developer pairing.

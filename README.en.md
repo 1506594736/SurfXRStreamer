@@ -37,14 +37,28 @@ Use Windows 10/11 x64 and Steam Frame. Check [Releases](https://github.com/15065
 Run `SurfXR-Windows-setup.exe` and leave **Run SurfXR** checked on the last page. For the portable version, extract the entire ZIP and run `SurfXR Dashboard.exe`. Both full packages include the headset client. No WSL or compiler is needed. This guide follows the main branch. Older builds may look different.
 
 1. **Prepare the PC.** On the welcome screen or under **Installation**, choose **Set up this PC** and approve the Windows prompt. SurfXR configures local network firewall rules and installs and starts the desktop service as needed. For desktop only, you can uncheck the VR option. For PC VR, install Steam and SteamVR, open SteamVR once and run setup with the VR option checked. If SteamVR is missing, desktop setup still works.
-2. **Install on Frame.** Enable developer mode and SSH on Frame. Use the same LAN as the PC or the 6 GHz direct link. Under **Set up Steam Frame**, verify a suggested address or enter the **headset IP**. Choose the link, select **Install or update and pair**, verify the device in the SSH window and sign in. The default user is `steamos`. For another account enter `user@address`. Skip this step if the matching client is already installed and paired.
+2. **Install on Frame.** Use the same LAN as the PC or the 6 GHz direct link. Under **Set up Steam Frame**, choose [Valve pairing (experimental)](#valve-pairing) or manual SSH. Skip this step if the matching client is already installed and paired with SurfXR.
 3. **Start streaming.** Once paired, keep Dashboard running. Open SurfXR on Frame, select the same link, choose **Find PCs**, select your computer, then choose **Desktop** or **SteamVR**. When entering an address on Frame, use the **PC IP**.
 
 **Next time**, connect from the headset with Dashboard and the service running. After a reboot, use **Installation → Manual PC controls → Start service** if needed. Boot startup is optional under **Quick setup → Startup & diagnostics**.
 
 **When upgrading**, guided setup preserves an installed service. To update the service binary, end streaming and use **Installation → Manual PC controls** to stop, install or update, then start the service. Driver checks and firewall removal are also available there.
 
-**Finding a headset.** Installation tries `frame.local` and lists LAN addresses that sent discovery requests to Dashboard in the last minute. Use **Find Frame** to retry or type the IP on first installation. Verify each address before installing. Choosing a suggestion only fills the form. After successful pairing, **Last paired** recalls the address and link while the trusted record matches. Enter a custom SSH username again if needed.
+<a id="valve-pairing"></a>
+
+#### Two ways to install on Frame
+
+**Valve pairing (experimental)** works with the SteamOS Devkit Client and Windows OpenSSH Client. The headset does not need SurfXR preinstalled. This option still uses SSH. Only grant developer access to a trusted PC.
+
+1. On Frame, enable Developer Mode in **Settings → System** and choose **Developer → Pair new host**.
+2. In PC SurfXR, open **Installation → Set up Steam Frame → Valve pairing (experimental)**. Choose **Install Devkit Client via Steam** or **Open Devkit Client**. In **Devkits**, choose **Register** next to your headset, approve on Frame, then select it on the PC. For a registered device, just select it.
+3. Leave the tool running. In SurfXR click **Read selected device**, verify the name and IP, choose the link and select **Install or update and pair**. Verify the SSH host fingerprint if prompted. Once SurfXR confirms pairing, follow step 3 above.
+
+The tool must report a local IPv4 address and the `steamos` account. If needed, add the device by IPv4 in Devkits and select it again, or switch to manual SSH. Hardware validation is pending. [Valve pairing guide](https://partner.steamgames.com/doc/steamhardware/steamframe/loadgames)
+
+**Manual SSH (default)** Enable developer mode and SSH on Frame. Select or enter the **headset IP** on the PC. Choose the link, select **Install or update and pair**, verify the device in the SSH window and sign in. The default user is `steamos`. For another account enter `user@address`.
+
+**Finding a headset.** In manual SSH mode, Installation tries `frame.local` and lists LAN addresses that sent discovery requests to Dashboard in the last minute. Use **Find Frame** to retry or type the IP on first installation. Verify each address before installing. Choosing a suggestion only fills the form. After successful pairing, **Last paired** recalls the address and link while the trusted record matches. Enter a custom SSH username again if needed.
 
 <details>
 <summary>Missing package, manual installation or command preview</summary>

@@ -18,6 +18,7 @@ param(
     [switch]$BuildOnly,
     [switch]$NoStart,
     [switch]$PairOnInstall,
+    [ValidateSet('','Preview','Standard','Nested')][string]$DevkitProfile = '',
     [string]$DashboardResult = '',
     [switch]$Plan,
     [string]$ReleaseDirectory = '',
@@ -32,6 +33,11 @@ $buildReport = Join-Path $workspaceRoot 'build/reports/frame-ssh/validation.json
 $remoteTool = Join-Path $PSScriptRoot 'frame_remote.py'
 $stage = 'preflight'
 
+if ($DevkitProfile -and (-not $ReleaseDirectory -or $BuildOnly -or
+        ($Plan -and $DevkitProfile -ne 'Preview') -or
+        (-not $Plan -and ($DevkitProfile -eq 'Preview' -or -not $DashboardResult)))) {
+    throw 'Devkit requires Dashboard installation or a local preview.'
+}
 if ($ReleaseDirectory) {
     if (-not $PSBoundParameters.ContainsKey('FrameSsh')) { $FrameSsh = 'steamos@frame' }
     if ($BuildOnly) { throw 'Release installation cannot be combined with BuildOnly.' }
@@ -40,9 +46,9 @@ if ($ReleaseDirectory) {
         if ($Plan -or $ReleaseAction -notin @('install','uninstall') -or
             ($ReleaseAction -eq 'install' -and -not $PairOnInstall) -or
             ($ReleaseAction -eq 'uninstall' -and $PairOnInstall)) { throw 'DashboardResult requires installation with pairing or uninstall without pairing.' }
-        Invoke-DashboardFrameRelease -ResultFile $DashboardResult -Directory $ReleaseDirectory -Target $FrameSsh -Python $Python -Link $Link -Action $ReleaseAction -PairOnInstall:$PairOnInstall
+        Invoke-DashboardFrameRelease -ResultFile $DashboardResult -Directory $ReleaseDirectory -Target $FrameSsh -Python $Python -Link $Link -Action $ReleaseAction -PairOnInstall:$PairOnInstall -DevkitProfile $DevkitProfile
     } else {
-        Invoke-FrameRelease -Directory $ReleaseDirectory -Action $ReleaseAction -Target $FrameSsh -Python $Python -Link $Link -Plan:$Plan -PairOnInstall:$PairOnInstall
+        Invoke-FrameRelease -Directory $ReleaseDirectory -Action $ReleaseAction -Target $FrameSsh -Python $Python -Link $Link -Plan:$Plan -PairOnInstall:$PairOnInstall -DevkitProfile $DevkitProfile
     }
     return
 }

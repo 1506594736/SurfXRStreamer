@@ -1,13 +1,13 @@
 # Private release transport for Start-Frame.ps1. OpenSSH owns password prompts.
 . (Join-Path $PSScriptRoot 'frame_release_commands.ps1')
 function Invoke-DashboardFrameRelease {
-    param([string]$ResultFile, [string]$Directory, [string]$Target, [string]$Python, [string]$Link, [string]$Action, [switch]$PairOnInstall)
+    param([string]$ResultFile, [string]$Directory, [string]$Target, [string]$Python, [string]$Link, [string]$Action, [switch]$PairOnInstall, [string]$DevkitProfile)
     # Dashboard pre-creates a unique file. Keep native stdin/stderr and the console
     # intact so OpenSSH can show host keys and own password entry independently.
     $stream = [System.IO.File]::Open($ResultFile, [System.IO.FileMode]::Truncate, [System.IO.FileAccess]::Write, [System.IO.FileShare]::Read)
     $writer = New-Object System.IO.StreamWriter($stream, (New-Object System.Text.UTF8Encoding($false)))
     try {
-        Invoke-FrameRelease -Directory $Directory -Action $Action -Target $Target -Python $Python -Link $Link -PairOnInstall:$PairOnInstall 3>&1 6>&1 | ForEach-Object {
+        Invoke-FrameRelease -Directory $Directory -Action $Action -Target $Target -Python $Python -Link $Link -PairOnInstall:$PairOnInstall -DevkitProfile $DevkitProfile 3>&1 6>&1 | ForEach-Object {
             $writer.WriteLine($_.ToString())
             Write-Host $_
         }
@@ -92,10 +92,10 @@ function ConvertTo-ReleaseNativeArgument([string]$Value) {
     return '"' + [regex]::Replace($escaped, '(\\+)$', '$1$1') + '"'
 }
 
-function Invoke-ReleaseSsh([string]$Target, [string]$Command, [string]$InputText, [string]$Ssh='ssh.exe', [switch]$Ipv4) {
+function Invoke-ReleaseSsh([string]$Target, [string]$Command, [string]$InputText, [string]$Ssh='ssh.exe', [switch]$Ipv4, [string]$Identity) {
     $start = New-Object System.Diagnostics.ProcessStartInfo
     $start.FileName = $Ssh
-    $arguments = Get-ReleaseSshArguments $Target $Command -Ipv4:$Ipv4
+    $arguments = Get-ReleaseSshArguments $Target $Command -Ipv4:$Ipv4 -Identity $Identity
     $start.Arguments = ($arguments | ForEach-Object { ConvertTo-ReleaseNativeArgument $_ }) -join ' '
     $start.UseShellExecute = $false
     $start.RedirectStandardInput = $true
@@ -114,6 +114,7 @@ function Invoke-ReleaseSsh([string]$Target, [string]$Command, [string]$InputText
         $process.WaitForExit()
         $output = $read.GetAwaiter().GetResult()
         $sshFailure = "SSH operation failed (exit code $($process.ExitCode)). Check the address, SSH access and password."
+        if ($Identity) { $sshFailure = "Devkit login failed (exit code $($process.ExitCode)). Verify your pairing and SSH host." }
         try { $result = ConvertFrom-Json -InputObject $output -ErrorAction Stop }
         catch {
             if ($process.ExitCode -ne 0) { throw $sshFailure }
@@ -157,10 +158,10 @@ function ConvertTo-FramePairingReceipt($Identity) {
 }
 
 function Invoke-FrameRelease {
-    param([string]$Directory, [string]$Action, [string]$Target, [string]$Python, [string]$Link, [switch]$Plan, [switch]$PairOnInstall)
+    param([string]$Directory, [string]$Action, [string]$Target, [string]$Python, [string]$Link, [switch]$Plan, [switch]$PairOnInstall, [string]$DevkitProfile)
     if ($PairOnInstall -and $Action -ne 'install') { throw 'PairOnInstall requires Action install.' }
     if ($Plan) {
-        Show-FrameReleasePlan $Directory $Action $Target $Python $Link $PairOnInstall
+        Show-FrameReleasePlan $Directory $Action $Target $Python $Link $PairOnInstall $DevkitProfile
         return
     }
     if ($env:OS -ne 'Windows_NT') { throw 'Run this release installer on Windows.' }
@@ -177,14 +178,16 @@ function Invoke-FrameRelease {
     $manifest = Assert-FrameRelease $Directory
     $surfxrProfile = $manifest.PSObject.Properties.Name -contains 'install_profile' -and $manifest.install_profile -eq 'surfxr'
     $tools = Get-ReleaseTools $Directory $Python $manifest
+    Set-ReleaseDevkitTools $tools $DevkitProfile $Target $false
     $Target = Resolve-FrameReleaseTarget $Target $PairOnInstall
-    Write-Host "Connecting to $Target. Enter the password if prompted."
+    if ($DevkitProfile) { Write-Host "Connecting to $Target via Devkit. Verify the SSH host if prompted." }
+    else { Write-Host "Connecting to $Target. Enter the password if prompted." }
     if ($Action -in @('uninstall','purge')) {
         $script = Join-Path $Directory 'surfxr/frame/launcher/native/residual_remove.sh.in'
         $key = 'surfxr/frame/launcher/native/residual_remove.sh.in'
         if (-not ($manifest.files.PSObject.Properties.Name -contains $key)) { throw 'This release is missing its SSH removal adapter. Extract the complete updated ZIP.' }
         $body = [System.IO.File]::ReadAllText($script).Replace("`r`n", "`n")
-        $result = Invoke-ReleaseSsh $Target "bash -s -- $Action" $body $tools.Ssh
+        $result = Invoke-ReleaseSsh -Identity $tools['Devkit'] $Target "bash -s -- $Action" $body $tools.Ssh
         if (-not ($result.PSObject.Properties.Name -contains 'uninstalled') -or $result.uninstalled -isnot [bool] -or $result.uninstalled -ne $true -or
             -not ($result.PSObject.Properties.Name -contains 'configuration_preserved') -or
             $result.configuration_preserved -isnot [bool] -or
@@ -195,7 +198,7 @@ function Invoke-FrameRelease {
     }
     $id = [Guid]::NewGuid().ToString('N')
     $commands = New-FrameReleaseCommands $Directory $Target $Link $tools $id ''
-    $prepared = Invoke-ReleaseSsh $Target $commands.Prepare '' $tools.Ssh
+    $prepared = Invoke-ReleaseSsh -Identity $tools['Devkit'] $Target $commands.Prepare '' $tools.Ssh
     $remoteRoot = [string]$prepared.root
     if ($remoteRoot -notmatch '^/home/[A-Za-z0-9_.-]+/\.cache/surfxr-client/releases/[a-f0-9]{32}$') { throw 'Unexpected Frame staging directory.' }
     $commands = New-FrameReleaseCommands $Directory $Target $Link $tools $id $remoteRoot
@@ -203,12 +206,12 @@ function Invoke-FrameRelease {
     $scpArguments = $commands.ScpArguments
     & $tools.Scp @scpArguments
     if ($LASTEXITCODE -ne 0) { throw 'Release transfer failed. Retry the installer.' }
-    $null = Invoke-ReleaseSsh $Target $commands.Permission '' $tools.Ssh
-    $null = Invoke-ReleaseSsh $Target $commands.Verify '{}' $tools.Ssh
+    $null = Invoke-ReleaseSsh -Identity $tools['Devkit'] $Target $commands.Permission '' $tools.Ssh
+    $null = Invoke-ReleaseSsh -Identity $tools['Devkit'] $Target $commands.Verify '{}' $tools.Ssh
     $request = $commands.Request
     try {
-        $inspection = Invoke-ReleaseSsh $Target $commands.Inspect '{}' $tools.Ssh
-        $result = Invoke-ReleaseSsh $Target $commands.Install $request $tools.Ssh
+        $inspection = Invoke-ReleaseSsh -Identity $tools['Devkit'] $Target $commands.Inspect '{}' $tools.Ssh
+        $result = Invoke-ReleaseSsh -Identity $tools['Devkit'] $Target $commands.Install $request $tools.Ssh
         if ($surfxrProfile -and (-not ($result.PSObject.Properties.Name -contains 'backend') -or $result.backend -ne 'surfxr')) {
             throw 'SurfXR installation did not confirm the SURFXR backend. Do not start streaming; install the complete updated package.'
         }
@@ -229,7 +232,7 @@ function Invoke-FrameRelease {
             # Admission uses IPv4. A remote IPv6 link-local scope (e.g. %wlanap)
             # identifies the Frame interface, not a usable Windows pairing address.
             try {
-                $identity = Invoke-ReleaseSsh $Target $commands.Identity '' $tools.Ssh -Ipv4
+                $identity = Invoke-ReleaseSsh -Identity $tools['Devkit'] $Target $commands.Identity '' $tools.Ssh -Ipv4
                 ConvertTo-FramePairingReceipt $identity
             } catch { throw ('Frame installation completed, but automatic pairing failed: ' + $_.Exception.Message) }
         }

@@ -11,6 +11,7 @@ param(
     [switch]$BuildOnly,
     [switch]$NoStart,
     [switch]$PairOnInstall,
+    [ValidateSet('','Preview','Standard','Nested')][string]$DevkitProfile = '',
     [string]$DashboardResult = '',
     [switch]$Plan,
     [string]$ReleaseDirectory = '',

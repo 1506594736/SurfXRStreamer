@@ -6,6 +6,7 @@ param(
     [string]$Python = 'python',
     [string]$ReleaseDirectory = '',
     [switch]$PairOnInstall,
+    [ValidateSet('','Preview','Standard','Nested')][string]$DevkitProfile = '',
     [string]$DashboardResult = '',
     [switch]$Plan
 )
@@ -15,7 +16,7 @@ try {
     [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
     if ([string]::IsNullOrWhiteSpace($ReleaseDirectory)) { $ReleaseDirectory = $PSScriptRoot }
     $options = @{ReleaseDirectory=$ReleaseDirectory; ReleaseAction=$Action}
-    foreach ($name in @('FrameSsh','Link','Python','Plan','PairOnInstall','DashboardResult')) {
+    foreach ($name in @('FrameSsh','Link','Python','Plan','PairOnInstall','DevkitProfile','DashboardResult')) {
         if ($PSBoundParameters.ContainsKey($name)) { $options[$name] = $PSBoundParameters[$name] }
     }
     & (Join-Path $PSScriptRoot 'launch/Start-Frame.ps1') @options

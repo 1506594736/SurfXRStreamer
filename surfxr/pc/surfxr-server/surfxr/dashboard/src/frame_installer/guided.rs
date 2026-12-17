@@ -23,7 +23,11 @@ pub(super) fn destination(input: &str) -> Option<String> {
 }
 
 pub(super) fn diagnostic(error: String) -> String {
-    let hint = if error.contains("Cannot resolve") {
+    let hint = if error.contains("Windows OpenSSH Client is required for Devkit") {
+        "Windows OpenSSH Client is required for Devkit. Install it or use manual SSH."
+    } else if error.contains("Devkit login") {
+        "Devkit login is unavailable. Register this PC again or use manual SSH."
+    } else if error.contains("Cannot resolve") {
         "Enter the IPv4 address shown on Frame and try again."
     } else if error.contains("SSH operation failed") {
         "Check the Frame address, SSH access and login in the installer window."
@@ -42,20 +46,26 @@ impl FrameInstaller {
                 .request_repaint_after(std::time::Duration::from_millis(250));
         }
         ui.label(tr("Already paired with this version? Go straight to step 3."));
-        ui.label(tr("Enable developer mode and SSH on Frame. Use the same network as this PC or the 6 GHz direct link."));
         ui.add_enabled_ui(!self.busy(), |ui| {
-            let mut changed = self.suggestions.ui(ui, &mut self.target, &mut self.direct);
-            ui.label(tr("Headset IP or hostname"));
-            changed |= ui.add(egui::TextEdit::singleline(&mut self.target)
-                .hint_text("192.168.1.50").desired_width(300.0)).changed();
-            let target = destination(&self.target);
-            if let Some(login) = &target {
-                ui.weak(format!("SSH  {login}"));
-            } else if self.target.trim().is_empty() {
-                ui.weak(tr("The default login is steamos. For another account enter user@address."));
+            let mut changed = self.devkit.switch(ui);
+            if self.devkit.enabled {
+                changed |= self.devkit.ui(ui);
             } else {
-                ui.colored_label(egui::Color32::LIGHT_RED,tr("Enter a valid Frame IP or hostname. Leave out the password."));
+                ui.label(tr("Enable developer mode and SSH on Frame. Use the same network as this PC or the 6 GHz direct link."));
+                changed |= self.suggestions.ui(ui, &mut self.target, &mut self.direct);
+                ui.label(tr("Headset IP or hostname"));
+                changed |= ui.add(egui::TextEdit::singleline(&mut self.target)
+                    .hint_text("192.168.1.50").desired_width(300.0)).changed();
+                let target = destination(&self.target);
+                if let Some(login) = &target {
+                    ui.weak(format!("SSH  {login}"));
+                } else if self.target.trim().is_empty() {
+                    ui.weak(tr("The default login is steamos. For another account enter user@address."));
+                } else {
+                    ui.colored_label(egui::Color32::LIGHT_RED,tr("Enter a valid Frame IP or hostname. Leave out the password."));
+                }
             }
+            let target = self.destination();
             ui.horizontal_wrapped(|ui| {
                 changed |= ui.selectable_value(&mut self.direct,false,tr("Local network")).changed();
                 changed |= ui.selectable_value(&mut self.direct,true,tr("6 GHz direct link")).changed();
@@ -99,7 +109,9 @@ impl FrameInstaller {
                     if ui.button(tr("Confirm uninstall")).clicked() {self.start(false,true);}
                 });
             } else {
-                ui.label(tr("Verify the headset in the SSH window and sign in when prompted. SurfXR will pair it after installation."));
+                if !self.devkit.enabled {
+                    ui.label(tr("Verify the headset in the SSH window and sign in when prompted. SurfXR will pair it after installation."));
+                }
                 let ready = target.is_some() && !self.release.trim().is_empty();
                 if ui.add_enabled(ready,egui::Button::new(tr("Install or update and pair")).min_size(egui::vec2(200.,36.))).clicked() {
                     self.start(false,false);

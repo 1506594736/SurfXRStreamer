@@ -1,4 +1,5 @@
 //! UI adapter for the existing release installer. No alternate transport or installation logic.
+mod devkit;
 mod guided;
 mod nearby;
 pub(crate) use nearby::seen;
@@ -9,6 +10,7 @@ use crate::dashboard::ServerRequest;
 use surfxr_packets::ClientConnectionsAction;
 
 pub struct FrameInstaller {
+    devkit: devkit::Picker,
     suggestions: nearby::Suggestions,
     target: String,
     bundled: Option<String>,
@@ -79,7 +81,7 @@ impl FrameInstaller {
             .unwrap_or_default();
         let bundled = release.join("release-manifest.json").is_file()
             .then(|| release.to_string_lossy().into_owned());
-        Self { suggestions: nearby::Suggestions::load(), target: String::new(), release: bundled.clone().unwrap_or_default(), bundled,
+        Self { devkit: Default::default(), suggestions: nearby::Suggestions::load(), target: String::new(), release: bundled.clone().unwrap_or_default(), bundled,
             direct: false, result: String::new(), plan: false, uninstall: false, confirm_uninstall: false, pending: None, awaiting_trust: None, transcript: String::new() }
     }
 
@@ -98,6 +100,10 @@ impl FrameInstaller {
         match result {
             Ok(output) if self.plan || self.uninstall => { self.result = output; vec![] }
             Ok(output) => match pairing_receipt(&output) {
+                Ok((_, ip)) if self.devkit.enabled && self.devkit.selection().is_none_or(|s| ip != std::net::IpAddr::V4(s.ip)) => {
+                    self.result = crate::i18n::tr("Frame address changed during installation. Check the device in Devkit Client and retry pairing.");
+                    vec![]
+                }
                 Ok((hostname, ip)) => {
                     self.result = crate::i18n::tr("Installation complete. Saving Frame pairing...");
                     self.transcript = output.lines().filter(|line| !line.starts_with("SURFXR_PAIR_ID ")).collect::<Vec<_>>().join("\n");
@@ -122,11 +128,16 @@ impl FrameInstaller {
             self.awaiting_trust = None;
         }
     }
+    fn destination(&self) -> Option<String> {
+        if self.devkit.enabled { self.devkit.selection().map(devkit::Selection::target) }
+        else { destination(&self.target) }
+    }
     fn start(&mut self, plan: bool, uninstall: bool) {
         let Some(script) = std::env::current_exe().ok().as_deref().and_then(script_near) else {
             self.result = crate::i18n::tr("Dashboard installer adapter is missing. Update the complete PC installation, including frame-installer."); return;
         };
-        let Some(target) = destination(&self.target) else { return; };
+        let Some(target) = self.destination() else { return; };
+        let selection = self.devkit.selection().cloned();
         let release = PathBuf::from(self.release.trim().trim_matches('"'));
         let direct = self.direct;
         let language = crate::i18n::language();
@@ -142,7 +153,13 @@ impl FrameInstaller {
             crate::i18n::set_language(language);
             let result = installer_command(&script, &release, &target, direct, plan, uninstall)
                 .map_err(|message| crate::i18n::tr(&message))
-                .and_then(|mut command| if plan { capture(&mut command) } else { interactive_install(&mut command) });
+                .and_then(|mut command| {
+                    if let Some(device) = selection {
+                        let profile = devkit::authorize(&device, plan)?;
+                        command.args(["-DevkitProfile", profile]);
+                    }
+                    if plan { capture(&mut command) } else { interactive_install(&mut command) }
+                });
             let _ = sender.send(result);
         });
     }
