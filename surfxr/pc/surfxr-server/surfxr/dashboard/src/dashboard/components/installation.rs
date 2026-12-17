@@ -76,7 +76,9 @@ impl InstallationTab {
         }
 
         ScrollArea::vertical().show(ui, |ui| {
-        self.frame.ui(ui);
+        ui.heading(crate::i18n::tr("1. Prepare your Windows PC"));
+        ui.label(crate::i18n::tr("Allow the firewall rule once. Register the driver for PC VR. For desktop streaming, install and start the service."));
+
         ui.vertical_centered_justified(|ui| {
             if ui.button(crate::i18n::tr("Run setup wizard")).clicked() {
                 requests.push(InstallationTabRequest::OpenSetupWizard);
@@ -139,6 +141,9 @@ impl InstallationTab {
         ui.add_space(12.0);
         ui.heading(crate::i18n::tr("Desktop streaming service"));
         crate::desktop_service::ui(ui);
+        ui.separator();
+        ui.heading(crate::i18n::tr("2. Set up Steam Frame"));
+        self.frame.ui(ui);
         });
         requests
     }

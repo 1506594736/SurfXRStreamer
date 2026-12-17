@@ -1,5 +1,6 @@
 //! UI adapter for the existing release installer. No alternate transport or installation logic.
-use eframe::egui::Ui;
+mod guided;
+use guided::destination;
 use std::{path::{Path, PathBuf}, process::{Command, Stdio}, sync::mpsc};
 
 use crate::dashboard::ServerRequest;
@@ -7,6 +8,7 @@ use surfxr_packets::ClientConnectionsAction;
 
 pub struct FrameInstaller {
     target: String,
+    bundled: Option<String>,
     release: String,
     direct: bool,
     result: String,
@@ -72,7 +74,9 @@ impl FrameInstaller {
     pub fn new() -> Self {
         let release = std::env::current_exe().ok().and_then(|exe| exe.parent().map(|p| p.join("frame-client")))
             .unwrap_or_default();
-        Self { target: "steamos@frame".into(), release: release.to_string_lossy().into_owned(),
+        let bundled = release.join("release-manifest.json").is_file()
+            .then(|| release.to_string_lossy().into_owned());
+        Self { target: String::new(), release: bundled.clone().unwrap_or_default(), bundled,
             direct: false, result: String::new(), plan: false, uninstall: false, confirm_uninstall: false, pending: None, awaiting_trust: None, transcript: String::new() }
     }
 
@@ -85,7 +89,7 @@ impl FrameInstaller {
         let result = match receiver.try_recv() {
             Ok(result) => result,
             Err(mpsc::TryRecvError::Empty) => return vec![],
-            Err(_) => Err("Installer worker stopped unexpectedly".into()),
+            Err(_) => Err(crate::i18n::tr("Installer worker stopped unexpectedly")),
         };
         self.pending = None;
         match result {
@@ -100,9 +104,9 @@ impl FrameInstaller {
                         ServerRequest::UpdateClientList { hostname, action: ClientConnectionsAction::Trust },
                         ServerRequest::GetSession]
                 }
-                Err(error) => { self.result = format!("{error}\n{output}"); vec![] }
+                Err(error) => { self.result = format!("{}\n{output}", crate::i18n::tr(&error)); vec![] }
             },
-            Err(error) => { self.result = error; vec![] }
+            Err(error) => { self.result = guided::diagnostic(error); vec![] }
         }
     }
     pub fn busy(&self) -> bool { self.pending.is_some() || self.awaiting_trust.is_some() }
@@ -113,60 +117,14 @@ impl FrameInstaller {
             self.awaiting_trust = None;
         }
     }
-    pub fn ui(&mut self, ui: &mut Ui) {
-        if self.pending.is_some() || self.awaiting_trust.is_some() { ui.ctx().request_repaint_after(std::time::Duration::from_millis(250)); }
-        ui.heading(crate::i18n::tr("Steam Frame client"));
-        for step in [
-            "1. Enable developer mode and SSH on Steam Frame. Connect Frame and this PC to the same network or direct link.",
-            "2. Enter the Frame SSH login and select the extracted SurfXR ARM64 release folder below.",
-            "3. Preview the plan, then install. Complete SSH host-key and password prompts in the installer window.",
-            "4. Installation pairs this Frame with this Dashboard. Choose Desktop or SteamVR on Frame.",
-        ] { ui.label(crate::i18n::tr(step)); }
-        ui.add_space(8.0);
-        ui.add_enabled_ui(!self.busy(), |ui| {
-            ui.label(crate::i18n::tr("Frame SSH (user@host)"));
-            ui.text_edit_singleline(&mut self.target);
-            ui.label(crate::i18n::tr("Extracted Frame release folder"));
-            ui.text_edit_singleline(&mut self.release);
-            ui.checkbox(&mut self.direct, crate::i18n::tr("Use direct link (otherwise LAN)"));
-            ui.horizontal(|ui| {
-                if ui.button(crate::i18n::tr("Preview installation plan")).clicked() { self.start(true, false); }
-                if ui.button(crate::i18n::tr("Install / update Steam Frame")).clicked() { self.start(false, false); }
-                if ui.button(crate::i18n::tr("Uninstall Steam Frame client")).clicked() { self.confirm_uninstall = true; }
-            });
-            if self.confirm_uninstall {
-                ui.label(crate::i18n::tr("Uninstall the client from this Frame? Saved connections and settings will be kept."));
-                ui.label(self.target.trim());
-                ui.horizontal(|ui| {
-                    if ui.button(crate::i18n::tr("Cancel")).clicked() { self.confirm_uninstall = false; }
-                    if ui.button(crate::i18n::tr("Confirm uninstall")).clicked() { self.start(false, true); }
-                });
-            }
-        });
-        if self.pending.is_some() { ui.spinner(); ui.label(crate::i18n::tr(if self.plan {
-            "Generating command preview locally. No connection to Frame."
-        } else { "Installer is running. Complete prompts in its window." })); }
-        if !self.result.is_empty() {
-            ui.group(|ui| {
-                if ui.button(crate::i18n::tr("Copy result")).clicked() { ui.ctx().copy_text(format!("{}\n{}", self.result, self.transcript)); }
-                eframe::egui::ScrollArea::both().id_salt("frame_install_result").max_height(260.0).show(ui, |ui| {
-                    ui.add(eframe::egui::Label::new(eframe::egui::RichText::new(&self.result).monospace())
-                        .selectable(true).wrap_mode(eframe::egui::TextWrapMode::Extend));
-                    if !self.transcript.is_empty() { ui.add(eframe::egui::Label::new(&self.transcript).selectable(true).wrap()); }
-                });
-            });
-        }
-        ui.label(crate::i18n::tr("Manual installation remains available through Install-Frame.ps1 and Install-SteamFrame.cmd in the release package."));
-        ui.separator();
-    }
-
     fn start(&mut self, plan: bool, uninstall: bool) {
         let Some(script) = std::env::current_exe().ok().as_deref().and_then(script_near) else {
             self.result = crate::i18n::tr("Dashboard installer adapter is missing. Update the complete PC installation, including frame-installer."); return;
         };
-        let mut command = match installer_command(&script, Path::new(&self.release), self.target.trim(), self.direct, plan, uninstall) {
-            Ok(command) => command, Err(e) => { self.result = e; return; }
-        };
+        let Some(target) = destination(&self.target) else { return; };
+        let release = PathBuf::from(self.release.trim().trim_matches('"'));
+        let direct = self.direct;
+        let language = crate::i18n::language();
         let (sender, receiver) = mpsc::channel();
         self.plan = plan;
         self.uninstall = uninstall;
@@ -176,7 +134,10 @@ impl FrameInstaller {
         self.transcript.clear();
         self.awaiting_trust = None;
         std::thread::spawn(move || {
-            let result = if plan { capture(&mut command) } else { interactive_install(&mut command) };
+            crate::i18n::set_language(language);
+            let result = installer_command(&script, &release, &target, direct, plan, uninstall)
+                .map_err(|message| crate::i18n::tr(&message))
+                .and_then(|mut command| if plan { capture(&mut command) } else { interactive_install(&mut command) });
             let _ = sender.send(result);
         });
     }

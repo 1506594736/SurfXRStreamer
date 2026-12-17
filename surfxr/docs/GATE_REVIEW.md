@@ -124,3 +124,7 @@ On an established unified control or keepalive timeout, the mode owner releases 
 - 自动画质只在五秒内至少 60 个有效样本且最近两秒有数据时给出建议。样本中断超过两秒后重新统计，最多保存 180 条。网络耗时是估算值，缺失时保留原设置。应用按钮会写入固定码率及两种分辨率和刷新率，用户自行决定何时重启 SteamVR。
 - 后台音频每两秒最多发起一次异步查询，仅在取得新设备或静音策略发生变化时重新打开。查询失败保留当前采集。直连只在跟随默认设备时检查切换。退出时只恢复仍处于应用所设状态的音量或静音。
 - 统一 VR 编码按实际 D3D 适配器选择 NVENC、AMF 或 oneVPL。保留最多四份源元数据，时间戳无法匹配时丢弃并请求关键帧。桌面保留 NVIDIA 原路径，无 NVIDIA 时 AMD 和 Intel 使用 NV12 上传。最多四份待匹配时间戳，无输出时等待下次输入，超限或错序停止该编码器，防止画面错配。该路径有额外的显存回读及转换开销。
+
+## Dashboard installation
+
+Blank destinations, malformed numeric IPv4 addresses, loopback, unspecified, multicast and broadcast addresses cannot start a headset installation. Hostnames and explicit user@host remain available. Selecting a different destination cancels the previous uninstall confirmation. These UI checks use no network operations. The existing package verification and authenticated pairing receipt still apply during installation.

@@ -265,6 +265,7 @@ impl eframe::App for Dashboard {
                         }
                         SetupWizardRequest::Close { finished } => {
                             if finished {
+                                self.selected_tab = Tab::Installation;
                                 requests.push(ServerRequest::SetSessionValues(vec![
                                     PathValuePair {
                                         path: surfxr_packets::parse_path(
