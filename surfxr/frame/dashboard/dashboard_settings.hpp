@@ -19,10 +19,7 @@ inline const std::vector<SettingRow>& settings_rows(SettingsPage page,Diagnostic
       {"Gaze debug",F::Input,2,"Show the gaze center in each eye"},
       {"Mini HUD",F::Input,5,"Compact FPS and latency display"},
       {"Switching HUD",F::Input,15,"Small notice while desktop / VR switches"}},
-    {{"Pointer stabilization",F::Input,17,"Smooth small movements"},
-     {"Horizontal scroll",F::Input,18,"Tilt stick left or right"},
-     {"Stick middle click",F::Input,19,"Off uses right click"},
-     {"HUD shortcut",F::Input,20,"Press both sticks in VR"}},
+    {}, // Controls uses the shared guide options.
   }};
   static const std::array<std::vector<SettingRow>,3> hud_rows{{
     {{"Frame rate",F::Input,6,"New video frames presented per second"},{"Latency",F::Input,7,"Tracking upload to XR submit (estimate)"},
@@ -30,7 +27,8 @@ inline const std::vector<SettingRow>& settings_rows(SettingsPage page,Diagnostic
     {{"Horizontal",F::Input,12,"0% left / 100% right"},{"Vertical",F::Input,13,"0% top / 100% bottom"},
       {"Size",F::Input,14,"50% small / 200% large"},{"Frame details",F::Input,21,"Show timing percentiles"}},
     {{"Gaze to show",F::Input,10,"Look at the HUD area to reveal it"},
-      {"Target marker",F::Input,11,"Mark the area while HUD is hidden"}},
+      {"Target marker",F::Input,11,"Mark the area while HUD is hidden"},
+      {"HUD shortcut",F::Input,20,"Press both sticks in VR"}},
   }};
   if(page==SettingsPage::Diagnostics&&diagnostics!=DiagnosticsPage::Overlays)
     return hud_rows.at(static_cast<size_t>(diagnostics)-1);

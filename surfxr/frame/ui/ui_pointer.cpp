@@ -23,6 +23,17 @@ UiHit positioned(const UiPanel& panel,UiHit hit,const UiPose& aim){
     return hit;
 }
 }
+void VrUiModel::pointer_activity(unsigned i,const UiHand& h,float dt){
+    auto& idle=idle_[i];
+    const auto& p=h.aim.position;const auto& a=idle.pose.position;
+    const auto& q=h.aim.orientation;const auto& b=idle.pose.orientation;
+    const float x=p.x-a.x,y=p.y-a.y,z=p.z-a.z;
+    if(!h.active||!hands_[i].active||h.select||h.grip||h.menu||h.right_click||h.middle_click||
+       std::abs(h.stick_x)>.2f||std::abs(h.stick_y)>.2f||x*x+y*y+z*z>.0001f||
+       std::abs(q.x*b.x+q.y*b.y+q.z*b.z+q.w*b.w)<.99996f){
+        idle={h.aim,0};
+    }else idle.elapsed=std::min(5.f,idle.elapsed+dt);
+}
 UiEvent VrUiModel::desktop_pointer_event(const UiHit& hit) const {
     const auto& p=panels_.at(hit.panel_id);UiEvent e;e.type=UiEventType::PointerMove;
     e.panel_id=p.panel_id;e.source_id=p.source_id;

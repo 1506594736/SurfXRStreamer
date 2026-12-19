@@ -156,6 +156,8 @@ surfxr::XrUiCallbacks ViewerUi::callbacks(){
             metrics.sync_raw_battery=input_preferences.sync_raw_battery;
             metrics.pointer_stabilization=input_preferences.pointer_stabilization;
             metrics.horizontal_scroll=input_preferences.horizontal_scroll;
+            metrics.desktop_options=unsigned(input_preferences.desktop_pointer)|(unsigned(input_preferences.vertical_scroll)<<1)|
+                (unsigned(input_preferences.grip_adjust)<<2)|(unsigned(input_preferences.hide_idle_pointer)<<3);
             metrics.desktop_buttons=input_preferences.desktop_buttons;
             metrics.stick_middle=input_preferences.stick_middle;
             metrics.hud_shortcut=input_preferences.hud_shortcut;

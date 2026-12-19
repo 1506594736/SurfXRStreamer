@@ -1,3 +1,4 @@
+#include "surfxr/controller_art.hpp"
 #include "dashboard_art.hpp"
 #include "surfxr/button_labels.hpp"
 #include "surfxr/version.hpp"
@@ -95,6 +96,14 @@ void settings_panel(cairo_t* cr,const Status& s){
     line(cr,s.input_preferences.message,550,807,672,31,16,muted,false,true);
     return;
   }
+  if(s.settings_page==SettingsPage::Controls){
+    if(s.guide_open){
+      line(cr,guide::models[s.guide_index],645,452,480,50,23,ink,true,true);
+      guide::draw(cr,550,502,672,236,s.guide_index,s.input_preferences);
+    }
+    line(cr,s.input_preferences.message,542,805,695,30,16,muted,false,true);
+    return;
+  }
   const auto* tier=s.quality.loaded?surfxr_vr_quality_profile(int(s.quality.values[0])):nullptr;
   for(size_t row=0;row<rows.size();++row){
     const auto& item=rows[row];
@@ -124,8 +133,7 @@ void settings_panel(cairo_t* cr,const Status& s){
     s.settings_page==SettingsPage::Devices?"Battery source changes the level sent to PC.":
     s.diagnostics_page==DiagnosticsPage::Gaze?"Gaze tracking required. Off keeps the Mini HUD visible.":"Optional overlays for troubleshooting.";
   const bool diagnostics=s.settings_page==SettingsPage::Diagnostics;
-  if(s.settings_page==SettingsPage::Controls)line(cr,note,887,741,334,52,17,muted,false,true);
-  else if(!diagnostics&&rows.size()<5)line(cr,note,557,rows.size()==4?745:691,659,44,18,muted);
+  if(!diagnostics&&rows.size()<5)line(cr,note,557,rows.size()==4?745:691,659,44,18,muted);
   else line(cr,note,543,811,695,28,16,muted,false,true);
 }
 } // namespace
@@ -163,7 +171,14 @@ void render(Canvas& canvas,const Status& s,int hover,int pressed,const std::stri
     if(down)bg={bg.r*.77,bg.g*.77,bg.b*.77};
     tile(cr,b.x,b.y,b.w,b.h,14,bg);
     if(over)outline(cr,b,14,ink,2.5);
-    if(i>=mapping_first){
+    if(i>=option_first){
+      const bool on=input_value(s,unsigned(guide::options[i-option_first].id));
+      line(cr,b.title,b.x+14,b.y,b.w-89,b.h,18,active?ink:muted,true);
+      tile(cr,b.x+b.w-72,b.y+10,62,38,11,on?mint:surface);
+      line(cr,s.input_preferences.loaded?(on?"On":"Off"):"--",b.x+b.w-72,b.y+10,62,38,17,on?surface:muted,true,true);
+      continue;
+    }
+    if(i>=mapping_first&&i<guide_toggle){
       const auto slot=unsigned(i-mapping_first);
       const auto mapping=s.input_preferences.desktop_buttons;
       const auto tint=slot<5?mint:blue;
@@ -175,7 +190,7 @@ void render(Canvas& canvas,const Status& s,int hover,int pressed,const std::stri
     }
     const bool toggle=row_index>=0&&binary(rows[row_index]);
     const auto title=toggle?choice_label(rows[row_index],i%2!=0):
-      i==mapping_toggle&&s.mapping_open?"Back to controls":i==31?(i18n::language_selection()=="zh-CN"?"简体中文":"English"):
+      i==guide_toggle&&s.guide_open?"Back to controls":i==mapping_toggle&&s.mapping_open?"Back to controls":i==31?(i18n::language_selection()=="zh-CN"?"简体中文":"English"):
       i==28?"Edit address":i==27?"Remember PC":i==26&&connection.discovering?"Searching…":b.title;
     const Color fg=primary?Color{.035,.10,.14}:off?ink:chosen?mint:i==2&&active?Color{1,.65,.63}:active?ink:dim;
     if(i==27){

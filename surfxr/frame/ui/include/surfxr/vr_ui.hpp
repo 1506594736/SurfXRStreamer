@@ -1,5 +1,6 @@
 #pragma once
 #include "surfxr/remote_settings.hpp"
+#include "surfxr/controller_guide.hpp"
 #include "surfxr/image_quality.hpp"
 #include "surfxr/input_preferences.hpp"
 #include <array>
@@ -124,9 +125,14 @@ public:
     void set_curve_segments(std::uint32_t panel_id,unsigned segments);
     UiPanelControls panel_controls(std::uint32_t panel_id) const;
     void set_available(std::uint32_t panel_id,bool available,const UiEventCallback& events);
-    unsigned keyboard_binding() const {return keyboard_binding_;}
+    unsigned keyboard_binding() const {return settings_visible_?0:keyboard_binding_;}
+    void select_controller_guide(std::string_view name){
+        guide_index_=guide::identify(name);++revision_;
+    }
+    bool pointer_visible(unsigned i) const {return !input_preferences_.hide_idle_pointer||settings_visible_||
+        keyboard_.visible||button_hand_==int(i)||hands_[i].drag>=0||idle_[i].elapsed<4.f;}
     void bind_keyboard(unsigned binding,const UiEventCallback& events={});
-    const UiPanel& keyboard_panel() const {return keyboard_;}
+    const UiPanel& keyboard_panel() const {return settings_visible_?menu_panel_:keyboard_;}
     void candidate(unsigned width,unsigned height,std::uint64_t token){candidate_width_=width;candidate_height_=height;candidate_token_=token;}
     UiPanel candidate_panel() const {auto p=ui_candidate_panel(keyboard_,candidate_width_,candidate_height_);p.visible=p.visible&&candidate_token_&&!settings_visible_;return p;}
     const std::array<UiHit,2>& hits() const {return hits_;}
@@ -174,7 +180,14 @@ private:
     unsigned candidate_width_=0,candidate_height_=0;std::uint64_t candidate_token_=0;
     struct HandState {bool active=false,select=false,grip=false,menu=false,armed=false,right_click=false,middle_click=false,trigger_down=false,drag_by_grip=false;int drag=-1,adjust=-1;UiPose relative,last_drag_aim;UiPanel adjust_plane;float adjust_u=0,initial_width=0,initial_curve=0,menu_seconds=0,scroll_remainder=0;std::uint32_t scroll_panel=UINT32_MAX;};
     std::vector<UiPanel> panels_;
-    UiPanel keyboard_;
+    UiPanel keyboard_,menu_panel_;
+    struct PointerIdle {UiPose pose{};float elapsed=0;};
+    std::array<PointerIdle,2> idle_{};
+    unsigned guide_index_=0;
+    bool advanced_=false;
+    void controls_click(float u,float v,const UiEventCallback& events);
+    void pointer_activity(unsigned i,const UiHand& hand,float delta);
+    void raster_controls_page(std::uint8_t*,unsigned,unsigned,unsigned) const;
     unsigned keyboard_binding_=0;
     UiPose keyboard_offset_{{0,.16f,-.28f},{}},keyboard_space_pose_,keyboard_attachment_;
     float keyboard_space_width_=2.05f;

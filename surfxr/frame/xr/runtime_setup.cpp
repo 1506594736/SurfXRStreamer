@@ -58,6 +58,7 @@ void XrDisplay::Impl::create_xr() {
     auto gaze_properties=xr_info<XrSystemEyeGazeInteractionPropertiesEXT>(XR_TYPE_SYSTEM_EYE_GAZE_INTERACTION_PROPERTIES_EXT);
     if(stats_.eye_gaze_extension_enabled)properties.next=&gaze_properties;
     xr_check(xrGetSystemProperties(instance_, system_, &properties), "xrGetSystemProperties");
+    ui_.select_controller_guide(properties.systemName);
     stats_.eye_gaze_supported=stats_.eye_gaze_extension_enabled&&gaze_properties.supportsEyeGazeInteraction==XR_TRUE;
     max_width_ = properties.graphicsProperties.maxSwapchainImageWidth;
     max_height_ = properties.graphicsProperties.maxSwapchainImageHeight;

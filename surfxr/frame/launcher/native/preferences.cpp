@@ -71,6 +71,10 @@ Json Controller::preferences(int family, bool ok, const std::string& message) {
     if(bits>=0&&bits<=31)for(size_t i=0;i<5;++i)
       data.set(names[2][17+i],int((bits>>i)&1));
   }
+  if(child_&&family==2&&progress_["desktop_options"].is(json_type_int)){
+    const auto bits=progress_["desktop_options"].integer(-1);
+    if(bits>=0&&bits<16)for(size_t i=0;i<4;++i)data.set(names[2][23+i],int((bits>>i)&1));
+  }
   data.set("editable", read_ok && state_ != "stopping" && pending_[family].change.is(json_type_null));
   data.set("pending", pending_[family].change); data.set("message", message.empty() ? pending_[family].message : message);
   if (!read_ok) data.set("message", "Unable to read the stream settings.");

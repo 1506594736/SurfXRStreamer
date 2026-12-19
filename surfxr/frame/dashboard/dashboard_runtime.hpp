@@ -266,7 +266,7 @@ class Dashboard {
       disconnect(); return false;
     }
     const vr::HmdVector2_t mouse_scale{{static_cast<float>(width), static_cast<float>(height)}};
-    if (api_->SetOverlayWidthInMeters(main_, 2.0f) != vr::VROverlayError_None ||
+    if (api_->SetOverlayWidthInMeters(main_, 2.5f) != vr::VROverlayError_None ||
         api_->SetOverlayInputMethod(main_, vr::VROverlayInputMethod_Mouse) != vr::VROverlayError_None ||
         api_->SetOverlayMouseScale(main_, &mouse_scale) != vr::VROverlayError_None) {
       disconnect(); return false;

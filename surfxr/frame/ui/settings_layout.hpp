@@ -23,12 +23,12 @@ inline constexpr BindingRect binding_rect(unsigned slot){
     constexpr float dx[]{.091f,0,.182f,.091f,.091f},dy[]{.074f,.148f,.148f,.222f,0};
     return {.031f+.57f*(slot/5)+dx[slot%5],.486f+dy[slot%5],.172f,.067f};
 }
+inline constexpr BindingRect advanced_rect{.025f,.704f,.30f,.078f};
+inline constexpr BindingRect prev_guide{.36f,.20f,.072f,.08f},next_guide{.898f,.20f,.072f,.08f};
+inline constexpr BindingRect option_rect(unsigned i){return {.025f,.20f+i*.0715f,.30f,.064f};}
 struct PreferenceRow { UiSettingsPage page;InputPreferenceId id;float x,y;const char* label;const char* note;UiDiagnosticsPage diagnostics=UiDiagnosticsPage::Overlays; };
-inline constexpr std::array<PreferenceRow,22> preference_rows{{
-  {UiSettingsPage::Controls,InputPreferenceId::PointerStabilization,.025f,.20f,"Pointer stabilization","Smooth small movements"},
-  {UiSettingsPage::Controls,InputPreferenceId::HorizontalScroll,.515f,.20f,"Horizontal scroll","Tilt stick left or right"},
-  {UiSettingsPage::Controls,InputPreferenceId::StickMiddle,.025f,.35f,"Stick middle click","Off uses right click"},
-  {UiSettingsPage::Controls,InputPreferenceId::HudShortcut,.515f,.35f,"HUD shortcut","Press both sticks in VR"},
+inline constexpr std::array<PreferenceRow,19> preference_rows{{
+  {UiSettingsPage::Diagnostics,InputPreferenceId::HudShortcut,.025f,.50f,"HUD shortcut","Press both sticks in VR"},
   {UiSettingsPage::Diagnostics,InputPreferenceId::HudDetails,.515f,.35f,"Frame details","Show timing percentiles",UiDiagnosticsPage::Layout},
   {UiSettingsPage::Devices,InputPreferenceId::VrControllersEnabled,.025f,.20f,"VR CONTROLLERS","FORWARD CONTROLLER INPUT TO PC"},
   {UiSettingsPage::Devices,InputPreferenceId::BoundarySyncEnabled,.515f,.20f,"SAFETY BOUNDARY","SYNC FRAME BOUNDARY TO PC"},

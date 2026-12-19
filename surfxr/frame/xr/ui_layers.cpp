@@ -34,11 +34,11 @@ void XrDisplay::Impl::stage_ui() {
     }
     const auto language=static_cast<unsigned>(i18n::system_language());
     if(ui_.keyboard_panel().visible&&(keyboard_language_!=language||keyboard_revision_!=ui_.revision()||keyboard_input_active_!=active||!surfaces_[4].have_frame)){
-        VideoFrame f;f.width=2048;f.height=768;f.stride=f.width*4;f.rgba.resize(std::size_t{f.stride}*f.height);f.generation=++keyboard_generation_;
-        ui_.raster_keyboard(f.rgba.data(),f.width,f.height,f.stride);
+        VideoFrame f;f.width=2048;f.height=1024;f.stride=f.width*4;f.rgba.resize(std::size_t{f.stride}*f.height);f.generation=++keyboard_generation_;
+        ui_.raster_keyboard(f.rgba.data(),f.width,ui_.settings_visible()?1024:768,f.stride);
         keyboard_language_=language;
         if(!ui_.settings_visible()){
-            const auto hint_y=static_cast<unsigned>(.098f*f.height);
+            const auto hint_y=static_cast<unsigned>(.098f*768);
             if(!active)ui_fill(f.rgba.data(),f.width,f.height,f.stride,0,hint_y,f.width,30,{126,53,29,255});
             ui_text(f.rgba.data(),f.width,f.height,f.stride,24,hint_y+4,active&&ui_.shortcut_hint()?ui_.shortcut_hint():keyboard_controller_hint(supported,active),3,{255,238,223,255});
         }

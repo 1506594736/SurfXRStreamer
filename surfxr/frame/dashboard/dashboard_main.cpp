@@ -16,7 +16,7 @@ int main(int argc, char** argv) {
       else if (arg == "--preview-gaze") preview_gaze = true;
       else if (arg == "--help") {
         std::cout << "surfxr-dashboard [--show] [--self-test] [--preview image.png] [--preview-state idle|streaming|error] [--preview-local] "
-                     "[--preview-page stream|image|devices|controls|bindings|diagnostics|hud-content|hud-layout|hud-gaze] [--preview-gaze] [--preview-surfxr]\n";
+                     "[--preview-page stream|image|devices|controls|bindings|guide|diagnostics|hud-content|hud-layout|hud-gaze] [--preview-gaze] [--preview-surfxr]\n";
         return 0;
       } else throw std::runtime_error("Unknown or incomplete dashboard option.");
     }
@@ -26,7 +26,8 @@ int main(int argc, char** argv) {
         throw std::runtime_error("Unsupported dashboard preview state.");
       Canvas canvas(width, height);
       auto snapshot = example(preview_state); snapshot.settings_page = preview_local?SettingsPage::Image:preview_page=="stream"?SettingsPage::Stream:preview_page=="image"?SettingsPage::Image:preview_page=="controls"?SettingsPage::Controls:preview_page=="devices"?SettingsPage::Devices:SettingsPage::Diagnostics;
-      if(preview_page=="bindings"){snapshot.settings_page=SettingsPage::Controls;snapshot.mapping_open=true;}
+      if(preview_page=="guide"){snapshot.settings_page=SettingsPage::Controls;snapshot.guide_open=true;}
+      else if(preview_page=="bindings"){snapshot.settings_page=SettingsPage::Controls;snapshot.mapping_open=true;}
       else if(preview_page=="hud-content")snapshot.diagnostics_page=DiagnosticsPage::Content;
       else if(preview_page=="hud-layout")snapshot.diagnostics_page=DiagnosticsPage::Layout;
       else if(preview_page=="hud-gaze")snapshot.diagnostics_page=DiagnosticsPage::Gaze;

@@ -1,3 +1,4 @@
+#include "surfxr/controller_art.hpp"
 #include "surfxr/button_labels.hpp"
 #include "ui_helpers.hpp"
 #include "localized_text.hpp"
@@ -311,7 +312,30 @@ void VrUiModel::raster_settings(std::uint8_t* pixels,unsigned w,unsigned h,unsig
         button(row.x+row.width*plus_x,row.y+choice_pad,row.width*choice_width,row.height-2*choice_pad,pointer?"PC MOUSE":toggle?"ON":"+",enabled&&value.requested<choices.back(),toggle&&value.requested!=0);
     }
     const auto& c=remote_settings_.capabilities;
-    if(settings_page_==UiSettingsPage::Controls){
+    if(settings_page_==UiSettingsPage::Controls&&!advanced_){
+        for(unsigned i=0;i<guide::options.size();++i){
+            const auto r=option_rect(i);
+            const bool on=input_preference_value(input_preferences_,guide::options[i].id);
+            bool hover=false;
+            for(const auto& hit:hits_)hover|=hit.valid&&hit.keyboard&&in_rect(hit.u,hit.v,r.x,r.y,r.w,r.h);
+            box(r.x,r.y,r.w,r.h,hover?keycap:panel);
+            text(r.x+.014f,r.y+.016f,guide::options[i].label,label_scale,white,.212f);
+            box(r.x+.235f,r.y+.010f,.055f,.044f,on?mint:keycap);
+            ui_text_centered(pixels,w,h,stride,unsigned((r.x+.235f)*w),unsigned((r.y+.010f)*h),
+                unsigned(.055f*w),unsigned(.044f*h),on?"ON":"OFF",3,on?base:quiet);
+        }
+        button(advanced_rect.x,advanced_rect.y,advanced_rect.w,advanced_rect.h,"Advanced bindings",true);
+        box(.347f,.20f,.63f,.582f,panel);
+        button(prev_guide.x,prev_guide.y,prev_guide.w,prev_guide.h,"<",true);
+        button(next_guide.x,next_guide.y,next_guide.w,next_guide.h,">",true);
+        ui_text_centered(pixels,w,h,stride,unsigned(.437f*w),unsigned(.20f*h),unsigned(.455f*w),unsigned(.08f*h),
+            guide::models[guide_index_],5,white);
+        raster_controls_page(pixels,w,h,stride);
+    }
+    if(settings_page_==UiSettingsPage::Controls&&advanced_){
+        text(.025f,.224f,"Frame desktop bindings",5,white,.48f);
+        text(.025f,.32f,"Tap to cycle / Trigger always clicks",4,quiet,.52f);
+        button(.68f,.235f,.28f,.11f,"Back to controls",true);
         for(unsigned hand=0;hand<2;++hand){
             const float x=.025f+.57f*hand;
             box(x,.48f,.366f,.302f,panel);
@@ -380,11 +404,42 @@ void VrUiModel::raster_settings(std::uint8_t* pixels,unsigned w,unsigned h,unsig
     const auto status=c.vr_status==VrMenuStatus::Idle?(c.vr_active?"VR: STREAMING":(c.vr_ready?"VR: READY":"VR: NOT READY")):vr_menu_status_text(c.vr_status);
     text(.025f,.945f,status,value_scale,c.vr_status==VrMenuStatus::Idle?mint:Rgba{255,203,115,255},.265f);
     const char* note=settings_page_==UiSettingsPage::Stream?"QUALITY / FPS CHANGES MAY REQUIRE A STEAMVR RESTART.":
-      settings_page_==UiSettingsPage::Controls?"View twice = Desktop / SteamVR":settings_page_==UiSettingsPage::Image?"IMAGE EFFECTS APPLY ON THIS FRAME.":
+      settings_page_==UiSettingsPage::Controls?(input_preferences_.desktop_pointer?"Local controls apply immediately":"Desktop control off"):settings_page_==UiSettingsPage::Image?"IMAGE EFFECTS APPLY ON THIS FRAME.":
       settings_page_==UiSettingsPage::Devices?"LOCAL MENUS REMAIN AVAILABLE WHEN PC CONTROLLERS ARE OFF.":"OPTIONAL OVERLAYS FOR TROUBLESHOOTING.";
     text(.30f,.945f,note,value_scale,{165,194,216,255},.43f);
     button(.755f,.925f,.22f,.065f,"RESET ALL LAYOUT",true);
 
+}
+void VrUiModel::raster_controls_page(std::uint8_t* pixels,unsigned w,unsigned h,unsigned stride) const {
+#ifdef SURFXR_FRAME_TEXT
+    const unsigned width=unsigned(.625f*w),height=unsigned(.49f*h);
+    if(!width||!height)return;
+    // Cairo uses native ARGB. Convert only the illustrated portion and reuse the
+    // artwork across hover, clock and battery updates.
+    struct Cache {unsigned w=0,h=0,index=0;int buttons=-1;unsigned flags=0;std::vector<std::uint8_t> rgba;};
+    static thread_local Cache cache;
+    const auto& p=input_preferences_;
+    const unsigned flags=unsigned(p.horizontal_scroll)|unsigned(p.vertical_scroll)<<1|unsigned(p.grip_adjust)<<2|
+        unsigned(p.stick_middle)<<3|unsigned(i18n::language_selection()=="en")<<4;
+    if(cache.w!=width||cache.h!=height||cache.index!=guide_index_||cache.buttons!=p.desktop_buttons||cache.flags!=flags){
+        std::vector<std::uint32_t> data(size_t(width)*height);
+        auto* surface=cairo_image_surface_create_for_data(reinterpret_cast<unsigned char*>(data.data()),CAIRO_FORMAT_ARGB32,width,height,width*4);
+        auto* cr=cairo_create(surface);
+        cairo_set_source_rgb(cr,panel[0]/255.,panel[1]/255.,panel[2]/255.);cairo_paint(cr);
+        guide::draw(cr,0,0,width,height,guide_index_,p);
+        cairo_destroy(cr);cairo_surface_flush(surface);cairo_surface_destroy(surface);
+        cache.rgba.resize(data.size()*4);
+        for(size_t i=0;i<data.size();++i){
+            auto* dst=cache.rgba.data()+i*4;
+            dst[0]=data[i]>>16;dst[1]=data[i]>>8;dst[2]=data[i];dst[3]=255;
+        }
+        cache.w=width;cache.h=height;cache.index=guide_index_;cache.buttons=p.desktop_buttons;cache.flags=flags;
+    }
+    for(unsigned row=0;row<height;++row)
+        std::memcpy(pixels+size_t(row+unsigned(.285f*h))*stride+unsigned(.35f*w)*4,cache.rgba.data()+size_t(row)*width*4,width*4);
+#else
+    ui_text_centered(pixels,w,h,stride,w/3,h/3,w/2,h/4,"View twice = Desktop / SteamVR",4,white);
+#endif
 }
 void VrUiModel::raster_controls(std::uint32_t id,bool top,std::uint8_t* pixels,unsigned w,unsigned h,unsigned stride) const {
     const PanelText panel_font;

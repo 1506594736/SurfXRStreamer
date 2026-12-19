@@ -111,7 +111,7 @@ int vr_ui_self_test(){
         const auto width=f.model.panels()[0].width;f.hands[1].select=true;f.tick();f.hands[1].aim.position.x+=.3f;f.tick();
         require(near(f.model.panels()[0].width,width),"other_hand_cannot_resize_grabbed_panel");}++groups;
     {Fixture f;f.hands[0].middle_click=true;f.tick();f.tick();require(std::count_if(f.events.begin(),f.events.end(),[](const auto& e){return e.type==UiEventType::PointerButton&&e.button==2;})==2,"one_middle_pair");}
-    {Fixture f;f.hands[0].stick_x=1;f.tick();require(std::any_of(f.events.begin(),f.events.end(),[](const auto& e){return e.type==UiEventType::Scroll&&e.scroll_x>0&&!e.scroll_y;}),"horizontal_only");}
+    {Fixture f;InputPreferences p;p.horizontal_scroll=true;f.model.set_input_preferences(p);f.hands[0].stick_x=1;f.tick();require(std::any_of(f.events.begin(),f.events.end(),[](const auto& e){return e.type==UiEventType::Scroll&&e.scroll_x>0&&!e.scroll_y;}),"horizontal_only");}
     {HudChord h;require(!h.update(true,false,false)&&h.update(true,true,true)&&!h.update(true,true,true)&&!h.update(false,true,true)&&!h.update(true,true,true),"single_hud_edge");}
     {Fixture f;f.hands[0].right_click=true;f.tick();f.tick();require(std::count_if(f.events.begin(),f.events.end(),[](const auto& e){return e.type==UiEventType::PointerButton&&e.button==1;})==2,"right_click_edge_pair");}++groups;
     {Fixture f;f.hands[1].active=true;f.hands[1].aim=aim_at(f.model.panels()[1],.5f,.5f);f.tick();f.hands[0].select=true;f.tick();f.events.clear();f.hands[1].stick_y=1;f.tick();require(std::none_of(f.events.begin(),f.events.end(),[](const auto& e){return e.source_id==8&&(e.type==UiEventType::PointerMove||e.type==UiEventType::Scroll);}),"other_hand_cannot_steal_capture");
@@ -453,11 +453,11 @@ int vr_ui_self_test(){
 int main(int argc,char** argv){
     if(argc>=3&&(std::strcmp(argv[1],"--preview-settings")==0||std::strcmp(argv[1],"--preview-keyboard")==0)){
         try{
-            bool controls=false,bottom=false,local=false,devices=false,diagnostics=false;unsigned hud_page=0;
+            std::string device;bool controls=false,bottom=false,local=false,devices=false,diagnostics=false;unsigned hud_page=0;
             for(int i=3;i<argc;++i){
                 if(std::strcmp(argv[i],"--scroll-bottom")==0)bottom=true;
                 else if(std::strcmp(argv[i],"--local-image")==0)local=true;
-                else if(std::strcmp(argv[i],"--controls")==0)controls=true;
+                else if(std::strcmp(argv[i],"--controls")==0)controls=true;else if(std::strcmp(argv[i],"--guide")==0&&i+1<argc){controls=true;device=argv[++i];}
                 else if(std::strcmp(argv[i],"--devices")==0)devices=true;
                 else if(std::strcmp(argv[i],"--diagnostics")==0)diagnostics=true;
                 else if(std::strcmp(argv[i],"--mini-hud")==0&&i+1<argc){
@@ -478,14 +478,14 @@ int main(int argc,char** argv){
                 hands[0].select=false;model.update(hands,.02f,{});hands[0].select=true;model.update(hands,.02f,{});hands[0].select=false;model.update(hands,.02f,{});
             };
             model.set_device_status({{96,82,14},{true,false,false},5});
-            if(controls)click(.085f,.075f);
+            if(controls){model.select_controller_guide(device);click(.085f,.075f);if(device=="advanced")click(.23f,.727f);}
             if(local)click(.38f,.075f);
             if(devices)click(.50f,.075f);
             if(diagnostics)click(.63f,.075f);
             if(hud_page)click(.13f+.245f*hud_page,.72f);
             if(bottom)for(unsigned i=0;i<8;++i)click(.98f,.75f);
             if(std::strcmp(argv[1],"--preview-keyboard")==0){model.show_settings(false);model.bind_keyboard(1);}
-            constexpr unsigned w=2048,h=768;std::vector<std::uint8_t> rgba(w*h*4);
+            const unsigned w=2048,h=model.settings_visible()?1024:768;std::vector<std::uint8_t> rgba(w*h*4);
             model.raster_keyboard(rgba.data(),w,h,w*4);
             std::ofstream output(argv[2],std::ios::binary);if(!output)throw std::runtime_error("settings_preview_open_failed");
             output<<"P6\n"<<w<<" "<<h<<"\n255\n";

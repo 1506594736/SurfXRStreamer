@@ -88,6 +88,7 @@ void self_test() {
   for(auto category:{SettingsPage::Stream,SettingsPage::Image,SettingsPage::Devices,SettingsPage::Diagnostics,SettingsPage::Controls}){
     for(auto diagnostics:{DiagnosticsPage::Overlays,DiagnosticsPage::Content,DiagnosticsPage::Layout,DiagnosticsPage::Gaze}){
     auto page=example("idle");page.settings_page=category;
+    page.guide_open=category==SettingsPage::Controls&&diagnostics==DiagnosticsPage::Content;
     page.mapping_open=category==SettingsPage::Controls&&diagnostics==DiagnosticsPage::Gaze;page.diagnostics_page=diagnostics;
     require(settings_rows(category,diagnostics).size()<=(category==SettingsPage::Devices?5u:4u));
     for(int i=0;i<static_cast<int>(buttons.size());++i){
@@ -191,12 +192,15 @@ void self_test() {
   require(local.settings_page==SettingsPage::Image&&!enabled(local,17)&&enabled(local,16));
   require(settings_rows(local.settings_page).size()==3&&settings_rows(local.settings_page)[2].id==4);
   auto controls=activate("",local,40);
-  require(controls.settings_page==SettingsPage::Controls&&enabled(controls,8)&&!enabled(controls,9));
+  require(controls.settings_page==SettingsPage::Controls&&enabled(controls,option_first)&&!visible(controls,9));
   auto bindings=activate("",controls,mapping_toggle);
   require(bindings.mapping_open&&!visible(bindings,8)&&enabled(bindings,mapping_first)&&!enabled(bindings,mapping_reset));
   bindings.input_preferences.desktop_buttons=0;
   require(enabled(bindings,mapping_reset)&&!activate("",bindings,mapping_toggle).mapping_open);
-  require(enabled(controls,15)&&input_preference_payload(20,1).find("hud_shortcut")!=std::string::npos);
+  auto diagram=activate("",controls,guide_toggle);
+  require(diagram.guide_open&&!visible(diagram,option_first)&&activate("",diagram,guide_prev).guide_index==5);
+  require(activate("",diagram,guide_next).guide_index==1);
+  require(enabled(controls,option_first+6)&&input_preference_payload(20,1).find("hud_shortcut")!=std::string::npos);
   auto diagnostics=activate("",local,35);
   require(!enabled(diagnostics,8)&&enabled(diagnostics,9)&&visible(diagnostics,12)&&enabled(diagnostics,13));
   diagnostics.input_preferences.performance_overlay=true;require(enabled(diagnostics,8)&&!enabled(diagnostics,9));

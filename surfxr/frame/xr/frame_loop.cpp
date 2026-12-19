@@ -257,7 +257,8 @@ void XrDisplay::Impl::frame(const std::atomic_bool& stop) {
             }
             stage_ui();
             candidate_presented_=false;
-            if(ui_.anchored()&&ui_.keyboard_panel().visible&&ui_.keyboard_panel().available){const auto& p=ui_.keyboard_panel();acquire(surfaces_[4],acquired,stop);composed.emplace_back(quad(surfaces_[4],p.pose,p.width,p.height));}
+            if(ui_.anchored()&&ui_.keyboard_panel().visible&&ui_.keyboard_panel().available){const auto& p=ui_.keyboard_panel();acquire(surfaces_[4],acquired,stop);auto board=quad(surfaces_[4],p.pose,p.width,p.height);
+                board.subImage.imageRect.extent.height=ui_.settings_visible()?1024:768;composed.emplace_back(board);}
             if(candidate_visible_&&ui_.anchored()&&composed.size()+(projected.empty()?0:1)+(has_vr?1:0)+5<=max_layers_){
                 const auto p=ui_candidate_panel(ui_.keyboard_panel(),candidate_image_->width,candidate_image_->height);
                 acquire(surfaces_[11],acquired,stop);auto layer=quad(surfaces_[11],p.pose,p.width,p.height);candidate_presented_=true;++stats_.keyboard_candidate_frames;
@@ -281,7 +282,7 @@ void XrDisplay::Impl::frame(const std::atomic_bool& stop) {
             if(transition_layer&&composed.size()+(projected.empty()?0:1)+(has_vr?1:0)+pointers_left+1<=max_layers_){
                 composed.push_back(*transition_layer);transition_presented=true;
             }
-            for(unsigned i=0;i<2;++i)if(ui_.anchored()&&ui_hands_[i].active&&(!ui_.keyboard_panel().visible||ui_.keyboard_binding()!=i+1)&&(!has_vr||ui_.keyboard_panel().visible)){
+            for(unsigned i=0;i<2;++i)if(ui_.anchored()&&ui_hands_[i].active&&ui_.pointer_visible(i)&&(!ui_.keyboard_panel().visible||ui_.keyboard_binding()!=i+1)&&(!has_vr||ui_.keyboard_panel().visible)){
                 acquire(surfaces_[5+i],acquired,stop);
                 // A cursor is always retained. Extra laser-body layers use
                 // only the budget left after reserving other hand cursors.

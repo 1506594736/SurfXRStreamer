@@ -205,4 +205,29 @@ void VrUiModel::update_keyboard_attachment(const std::array<UiHand,2>& input,con
     bool dragging=false;for(const auto& h:hands_)dragging|=h.drag==4;
     if(!dragging)keyboard_.pose=ui_compose(keyboard_attachment_,keyboard_offset_);
 }
+void VrUiModel::controls_click(float u,float v,const UiEventCallback& events){
+    using namespace ui_detail;
+    const auto hit=[&](BindingRect r){return u>=r.x&&u<r.x+r.w&&v>=r.y&&v<r.y+r.h;};
+    if(hit(advanced_?BindingRect{.68f,.235f,.28f,.11f}:advanced_rect)){advanced_=!advanced_;++revision_;return;}
+    UiEvent event;event.type=UiEventType::InputPreferenceChanged;
+    if(!advanced_){
+        if(hit(prev_guide)||hit(next_guide)){
+            guide_index_=(guide_index_+(hit(prev_guide)?guide::models.size()-1:1))%guide::models.size();
+            ++revision_;return;
+        }
+        for(unsigned i=0;i<guide::options.size();++i)if(hit(option_rect(i))){
+            event.input_preference={guide::options[i].id,guide::toggle(input_preferences_,i)};
+            if(events)events(event);
+            return;
+        }
+        return;
+    }
+    for(unsigned slot=0;slot<=10;++slot)if(hit(binding_rect(slot))){
+        const auto current=input_preferences_.desktop_buttons;
+        const auto next=slot==10?kDefaultDesktopButtons:cycle_desktop_click(current,slot);
+        event.input_preference={InputPreferenceId::DesktopButtons,next};
+        if(next!=current&&events)events(event);
+        return;
+    }
+}
 } // namespace surfxr

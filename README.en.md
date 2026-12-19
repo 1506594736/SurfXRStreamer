@@ -129,7 +129,9 @@ A small notice appears in the lower right during initial connection, mode change
 
 #### Desktop and panel controls
 
-Open **Controls → Button mapping** in the headset Dashboard or **Settings → Controls** in the stream. Use the trigger to cycle each D-pad direction, A/B/X/Y and either bumper through Off, Left click, Right click and Middle click. Changes persist on the headset. **Reset bindings** restores these ten buttons. Triggers always left-click. SteamVR game bindings stay independent.
+Open **Settings → Controls** in the stream or **Controls → Controller guide** in Dashboard. Use the arrows to browse the layouts. Steam Frame shows desktop bindings. Quest 2, Quest Pro, Quest 3 / 3S, PICO 4 and PICO 4 Ultra are visual references only. Switching diagrams does not change the input profile.
+
+Under **Advanced bindings**, click a direction, A/B/X/Y or a bumper to cycle through Off, Left click, Right click and Middle click. **Reset bindings** restores these ten buttons. Turning off **Control PC desktop** leaves local menus accessible. Idle pointers hide after four seconds and wake on motion or a button press. The settings panel has its own position and size, independent of the keyboard.
 
 The Dashboard header shows local time, the active streaming interface’s wireless band and battery levels for the headset and both controllers (L/R). In-stream settings show estimated VR network time. A plus sign indicates charging, red indicates 15% or less and `--` indicates unavailable data.
 
@@ -139,7 +141,7 @@ Aim the controller ray at the target first. The table lists the default controls
 |---|---|
 | Left-click or drag | Pull either trigger. Hold it and move the controller to drag. Either bumper, right `A` or left D-pad `↓` also clicks. |
 | Right-click | Press right `B` or left D-pad `←`. Stick click defaults to middle click. Turn off Stick middle click in Controls for right click. |
-| Scroll continuously | Aim at the desktop, release the grip and move the thumbstick up or down. Push left or right for horizontal scrolling. Controls offers separate switches for horizontal scrolling and pointer stabilization. |
+| Scroll continuously | Aim at the desktop, release the grip and move the thumbstick up or down. Controls has independent vertical and horizontal scroll switches. Horizontal scrolling defaults off. |
 | Move one page at a time | In apps that support paging, select `PGUP` or `PGDN` on the virtual keyboard. |
 | Switch or snap windows | On the virtual keyboard, select `SWAP` to switch windows or `WIN←` / `WIN→` to snap the active window to either side. |
 | Move or tilt a panel | Aim at the desktop, keyboard or settings panel. Hold the grip, move or rotate the controller, then release. You can also drag the desktop's bottom `MOVE` strip with the trigger. |
@@ -232,7 +234,7 @@ Client executables, services, configuration and installation roots use `surfxr-*
 
 ## Mini HUD
 
-Enable **Mini HUD** under **Diagnostics → Overlays** in Dashboard or the in-stream settings. When enabled, its default layout continuously shows FPS and latency in the upper-right corner during VR streaming. The separate Performance HUD shows the active stream and PC timing breakdown. Enable Controls → HUD shortcut to toggle it with both stick clicks during VR. This shortcut defaults off. Frame details replaces the gaze chart with frame percentiles. PC values expire after 2.5 seconds. Estimated network time and the local receive-to-decode interval may overlap. GPU guidance uses per-eye resolution and target FPS as a rough workload estimate.
+Enable **Mini HUD** under **Diagnostics → Overlays** in Dashboard or the in-stream settings. When enabled, its default layout continuously shows FPS and latency in the upper-right corner during VR streaming. The separate Performance HUD shows the active stream and PC timing breakdown. Enable HUD shortcut under Diagnostics to toggle it with both stick clicks during VR. This shortcut defaults off. Frame details replaces the gaze chart with frame percentiles. PC values expire after 2.5 seconds. Estimated network time and the local receive-to-decode interval may overlap. GPU guidance uses per-eye resolution and target FPS as a rough workload estimate.
 
 - **HUD content:** independently select FPS, latency, frame interval and decode time; disabling all rows hides the HUD.
 - **HUD layout:** horizontal and vertical position from 0 to 100, and size from 50% to 200%.

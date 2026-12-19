@@ -116,6 +116,8 @@ void VrUiModel::layout(){
         const auto ratio=p.height/p.width;p.width=1.8f;p.height=ratio*p.width;p.visible=true;p.curvature_radians=0;
         p.pose=ui_compose(anchor_,{{x,y,i==0?-2.0f:-2.45f},{0,std::sin(angle/2),0,std::cos(angle/2)}});
     }
+    menu_panel_.panel_id=4;menu_panel_.visible=true;menu_panel_.available=true;
+    menu_panel_.pose=ui_compose(anchor_,{{0,-.09f,-1.45f},{}});menu_panel_.width=2.56f;menu_panel_.height=1.28f;
     keyboard_.pose=ui_compose(anchor_,{{0,-.78f,-1.65f},{}});keyboard_.width=2.05f;keyboard_.height=.78f;
     keyboard_space_pose_=keyboard_.pose;
     if(keyboard_binding_){keyboard_.width=.85f;keyboard_.height=.85f*.78f/2.05f;keyboard_offset_={{0,.16f,-.28f},{}};}
@@ -231,7 +233,7 @@ void VrUiModel::toggle_keyboard(const UiEventCallback& events){
 void VrUiModel::show_settings(bool visible,const UiEventCallback& events){
     if(settings_visible_==visible)return;
     release_inputs(events);
-    if(visible){keyboard_before_settings_=keyboard_.visible;keyboard_.visible=true;settings_scroll_=0;}
+    if(visible){advanced_=false;keyboard_before_settings_=keyboard_.visible;keyboard_.visible=true;settings_scroll_=0;}
     else keyboard_.visible=keyboard_before_settings_;
     settings_visible_=visible;++revision_;
 }
@@ -253,7 +255,7 @@ void VrUiModel::activate_settings(float u,float v,const UiEventCallback& events)
     if(in_rect(u,v,.70f,.025f,.275f,.10f)){show_settings(false,events);return;}
     if(in_rect(u,v,.755f,.925f,.22f,.065f)){request_reset(-1,events);return;}
     for(unsigned i=0;i<tab_names.size();++i)if(in_rect(u,v,page_x(i),.025f,tab_width,.10f)){
-        const auto page=static_cast<UiSettingsPage>(i);if(settings_page_!=page){settings_page_=page;settings_scroll_=0;++revision_;}return;
+        const auto page=static_cast<UiSettingsPage>(i);if(settings_page_!=page){advanced_=false;settings_page_=page;settings_scroll_=0;++revision_;}return;
     }
     const auto enabled=menu_actions_enabled(remote_settings_.capabilities);
     constexpr std::array<UiEventType,4> actions{UiEventType::LaunchVr,UiEventType::ShowDesktop,UiEventType::ExitVr,UiEventType::Recenter};
@@ -262,17 +264,7 @@ void VrUiModel::activate_settings(float u,float v,const UiEventCallback& events)
     }
     if(v<settings_top||v>=settings_bottom||u>=scroll_x)return;
     v+=settings_scroll_;
-    if(settings_page_==UiSettingsPage::Controls)for(unsigned slot=0;slot<=10;++slot){
-        const auto rect=binding_rect(slot);
-        if(!in_rect(u,v,rect.x,rect.y,rect.w,rect.h))continue;
-        const int current=input_preferences_.desktop_buttons;
-        const int next=slot==10?kDefaultDesktopButtons:cycle_desktop_click(current,slot);
-        if(next!=current){
-            UiEvent event;event.type=UiEventType::InputPreferenceChanged;
-            event.input_preference={InputPreferenceId::DesktopButtons,next};emit(events,event);
-        }
-        return;
-    }
+    if(settings_page_==UiSettingsPage::Controls){controls_click(u,v,events);return;}
     if(settings_page_==UiSettingsPage::Diagnostics)for(unsigned i=0;i<diagnostics_tab_names.size();++i)
         if(in_rect(u,v,.025f+diagnostics_tab_step*i,diagnostics_tab_y,diagnostics_tab_width,diagnostics_tab_height)){
             const auto page=static_cast<UiDiagnosticsPage>(i);if(diagnostics_page_!=page){diagnostics_page_=page;++revision_;}return;
@@ -329,6 +321,7 @@ void VrUiModel::scroll_settings(float amount){
 void VrUiModel::update(const std::array<UiHand,2>& raw,float delta,const UiEventCallback& events){
     if(!std::isfinite(delta)||delta<=0||delta>.1f)desktop_pointers_={};
     delta=std::clamp(std::isfinite(delta)?delta:0.f,0.f,.05f);const auto old_hits=hits_;
+    if(!input_preferences_.desktop_pointer&&button_hand_>=0)release_inputs(events);
     auto input=raw;std::array<bool,2> active_hands{};bool lost_tracking=false;
     for(std::size_t i=0;i<2;++i){auto& in=input[i];
         active_hands[i]=in.active&&valid_pose(in.aim)&&std::isfinite(in.stick_x)&&std::isfinite(in.stick_y)&&std::isfinite(in.trigger)&&std::isfinite(in.squeeze);
@@ -338,6 +331,8 @@ void VrUiModel::update(const std::array<UiHand,2>& raw,float delta,const UiEvent
             in.select=in.select||hands_[i].trigger_down;
         }
         if(in.squeeze>=0)in.grip=hands_[i].grip?in.squeeze>.35f:in.squeeze>=.55f;
+        if(!input_preferences_.grip_adjust)in.grip=false;
+        pointer_activity(unsigned(i),in,delta);
         lost_tracking|=hands_[i].active&&!active_hands[i];
     }
     if(lost_tracking)release_inputs(events);
@@ -351,13 +346,13 @@ void VrUiModel::update(const std::array<UiHand,2>& raw,float delta,const UiEvent
         if(!active){h={};desktop_pointers_[i]={};continue;}
         const auto consider=[&](UiHit hit){if(hit.valid&&(!hits_[i].valid||hit.distance<hits_[i].distance))hits_[i]=hit;};
         if(!settings_visible_&&(!keyboard_.visible||keyboard_binding_!=i+1))for(const auto& p:panels_){
-            consider(ui_hit_panel(p,in.aim));
+            if((input_preferences_.desktop_pointer&&pointer_visible(unsigned(i)))||in.grip)consider(ui_hit_panel(p,in.aim));
             if(!p.visible||!p.available)continue;
             auto controls=panel_controls(p.panel_id);controls.bottom.visible=true;
             auto bottom=ui_hit_panel(controls.bottom,in.aim);bottom.region=UiHitRegion::BottomControls;consider(bottom);
             auto top=ui_hit_panel(controls.top,in.aim);top.region=UiHitRegion::TopControls;consider(top);
         }
-        auto keyhit=keyboard_.visible&&keyboard_binding_==i+1?UiHit{}:ui_hit_panel(keyboard_,in.aim);keyhit.keyboard=true;keyhit.region=UiHitRegion::Keyboard;consider(keyhit);
+        auto keyhit=keyboard_panel().visible&&keyboard_binding()==i+1?UiHit{}:ui_hit_panel(keyboard_panel(),in.aim);keyhit.keyboard=true;keyhit.region=UiHitRegion::Keyboard;consider(keyhit);
         if(keyboard_binding_!=i+1){auto candidate=ui_hit_panel(candidate_panel(),in.aim);candidate.keyboard=true;candidate.region=UiHitRegion::Candidate;consider(candidate);}
         if(pending_reset_>=0){
             hits_[i]={};const auto target=static_cast<unsigned>(pending_reset_);
@@ -376,7 +371,7 @@ void VrUiModel::update(const std::array<UiHand,2>& raw,float delta,const UiEvent
         if(button_hand_==static_cast<int>(i))hit=hits_[i]=desktop_pointer_capture(in,delta,events);
         if(h.drag>=0){
             if(h.drag_by_grip?in.grip:in.select){
-                auto& panel=h.drag==4?keyboard_:panels_.at(static_cast<std::size_t>(h.drag));
+                auto& panel=h.drag==4?(settings_visible_?menu_panel_:keyboard_):panels_.at(static_cast<std::size_t>(h.drag));
                 if(h.drag<4)wake(static_cast<unsigned>(h.drag));
                 if(h.adjust>=0){const auto adjust_hit=ui_hit_panel(h.adjust_plane,in.aim);if(adjust_hit.valid){
                     const float change=adjust_hit.u-h.adjust_u;
@@ -394,7 +389,7 @@ void VrUiModel::update(const std::array<UiHand,2>& raw,float delta,const UiEvent
                             h.relative.position.z=next;
                         }
                         panel.pose=normalized_pose(ui_compose(in.aim,h.relative));
-                        if(h.drag==4&&keyboard_binding_)keyboard_offset_=normalized_pose(ui_compose(ui_inverse(keyboard_attachment_),panel.pose));
+                        if(h.drag==4&&keyboard_binding())keyboard_offset_=normalized_pose(ui_compose(ui_inverse(keyboard_attachment_),panel.pose));
                         ++drag_updates_;
                         if(std::abs(in.stick_x)>.2f&&std::abs(in.stick_x)>std::abs(in.stick_y)){const float ratio=panel.height/panel.width;panel.width=std::clamp(panel.width*std::exp(in.stick_x*delta),kUiMinPanelWidthM,kUiMaxPanelWidthM);panel.height=panel.width*ratio;++scale_updates_;++revision_;}
                     }
@@ -402,7 +397,7 @@ void VrUiModel::update(const std::array<UiHand,2>& raw,float delta,const UiEvent
             }else{h.drag=-1;h.adjust=-1;}
         }else if(hit.valid){
             const bool pressed=h.armed&&in.select&&!h.select;
-            auto& panel=hit.keyboard?keyboard_:panels_.at(hit.panel_id);
+            auto& panel=hit.keyboard?(settings_visible_?menu_panel_:keyboard_):panels_.at(hit.panel_id);
             bool dragging=h.armed&&in.grip&&!h.grip&&hit.region!=UiHitRegion::Candidate;
             bool owned=false;for(std::size_t other=0;other<2;++other)if(other!=i&&hands_[other].drag==static_cast<int>(panel.panel_id))owned=true;
             if(pending_reset_>=0){
@@ -444,7 +439,7 @@ void VrUiModel::update(const std::array<UiHand,2>& raw,float delta,const UiEvent
                     scroll_settings(-std::copysign((std::min(std::abs(in.stick_y),1.f)-.2f)/.8f,in.stick_y)*delta*.6f);
                 if(pressed&&settings_visible_)activate_settings(hit.u,hit.v,events);
                 else if(pressed)for(std::size_t k=0;k<keys_.size();++k){const auto& key=keys_[k];if(hit.u>=key.x&&hit.u<=key.x+key.width&&hit.v>=key.y&&hit.v<=key.y+key.height){activate_key(k,events);break;}}
-            }else if(hit.region==UiHitRegion::Video){
+            }else if(hit.region==UiHitRegion::Video&&input_preferences_.desktop_pointer){
                 const auto move=desktop_pointer_event(hit);
                 const bool free=button_hand_<0&&captured_hand<0;
                 if(free)emit(events,move);
@@ -457,7 +452,7 @@ void VrUiModel::update(const std::array<UiHand,2>& raw,float delta,const UiEvent
                 }
                 if((captured_hand<0||captured_hand==static_cast<int>(i))&&(button_hand_<0||button_hand_==static_cast<int>(i))&&!in.grip){
                     const bool horizontal=input_preferences_.horizontal_scroll&&std::abs(in.stick_x)>std::abs(in.stick_y);
-                    const float axis=horizontal?in.stick_x:in.stick_y;
+                    const float axis=horizontal?in.stick_x:input_preferences_.vertical_scroll?in.stick_y:0.f;
                     if(std::abs(axis)>.2f){
                         auto scroll=move;scroll.type=UiEventType::Scroll;
                         const float amount=(std::min(std::abs(axis),1.f)-.2f)/.8f;

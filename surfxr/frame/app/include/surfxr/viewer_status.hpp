@@ -253,7 +253,7 @@ private:
                 (unsigned(metrics.horizontal_scroll)<<1)|(unsigned(metrics.stick_middle)<<2)|
                 (unsigned(metrics.hud_shortcut)<<3)|(unsigned(metrics.hud_details)<<4);
             record<<",\"controls\":"<<local_controls;
-            record<<",\"desktop_buttons\":"<<metrics.desktop_buttons;
+            record<<",\"desktop_buttons\":"<<metrics.desktop_buttons<<",\"desktop_options\":"<<metrics.desktop_options;
             record<<",\"clipboard_sync\":"<<(metrics.clipboard_sync?"true":"false");
             record<<",\"transition_hud_enabled\":"<<(metrics.transition_hud_enabled?"true":"false");
             record<<",\"mini_hud_enabled\":"<<(metrics.mini_hud_enabled?"true":"false")
