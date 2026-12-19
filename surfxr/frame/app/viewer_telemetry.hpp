@@ -78,6 +78,7 @@ struct ViewerTelemetry {
     bool vr_controllers_enabled=true,performance_overlay=false,gaze_debug_overlay=false,boundary_sync_enabled=true,sync_raw_battery=false,last_input_request_accepted=false;
     bool mini_hud_enabled=false,mini_hud_fps=true,mini_hud_latency=true,mini_hud_frame_time=false,mini_hud_decode=false;
     bool mini_hud_gaze_only=false,mini_hud_gaze_marker=true,transition_hud_enabled=true,clipboard_sync=false;
+    int desktop_buttons=0;
     bool pointer_stabilization=true,horizontal_scroll=true,stick_middle=true,hud_shortcut=false,hud_details=false;
     int mini_hud_x=80,mini_hud_y=20,mini_hud_scale=100;
     std::uint64_t gaze_debug_frames=0,gaze_debug_eye_layers=0,gaze_debug_budget_omissions=0;

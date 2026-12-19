@@ -55,6 +55,9 @@ int main(){
     }
     InputPreferences opted;
     require(preferences.clipboard_sync&&parse_input_preferences(encode_input_preferences(preferences),opted)&&opted==preferences);
+    require(encode_input_preferences(preferences).find("PREFERENCES 12\n")!=std::string::npos);
+    preferences.desktop_buttons=kDefaultDesktopButtons;
+    require(parse_input_preferences(encode_input_preferences(preferences),opted)&&opted==preferences);
     require(encode_input_preferences(preferences).find("PREFERENCES 11\n")!=std::string::npos);
     preferences.hud_details=preferences.hud_shortcut=false;
     require(parse_input_preferences(encode_input_preferences(preferences),opted)&&opted==preferences);

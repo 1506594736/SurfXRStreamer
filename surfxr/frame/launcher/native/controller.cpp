@@ -38,7 +38,22 @@ Json Controller::result(bool ok, const std::string& message) {
   if(backend=="surfxr"&&startup_state&&startup_reason&&state_!="stopping"&&
      (*startup_state==surfxr::SteamVrStartupState::Failed||pending_mode_=="vr"||(mode_=="vr"&&state_!="idle")))
     status_message=std::string(surfxr::steamvr_startup_title(*startup_state))+". "+surfxr::steamvr_startup_detail(*startup_state,*startup_reason);
-  return object({{"ok", ok}, {"state", state_}, {"mode", mode_}, {"backend", backend}, {"host", host_}, {"configured", configured_},
+  auto devices=object({});
+  const auto now=std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+  const auto sample=progress_["heartbeat_monotonic_ms"].integer(-1);
+  if(child_&&state_=="streaming"&&sample>=0&&sample<=now&&now-sample<=3000){
+    for(auto key:{"left_battery_percent","right_battery_percent","left_battery_charging","right_battery_charging"})
+      devices.set(key,progress_[key]);
+    const auto interfaces=network()["interfaces"];
+    for(size_t i=0;i<interfaces.size();++i){
+      const auto item=interfaces.at(i);
+      if(!item["up"].boolean()||item["address"].text()!=active_["local_address"].text()||
+         item["name"].text()!=active_["interface"].text())continue;
+      devices.set("frequency_mhz",item["frequency_mhz"]);
+      break;
+    }
+  }
+  return object({{"ok", ok}, {"devices",devices}, {"state", state_}, {"mode", mode_}, {"backend", backend}, {"host", host_}, {"configured", configured_},
     {"message", message.empty()?status_message:message},
     {"pid", child_ ? Json(static_cast<int>(child_->pid())) : Json()}, {"last_exit", last_exit_},
     {"failure", failure_},

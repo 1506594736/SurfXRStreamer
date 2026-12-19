@@ -262,6 +262,17 @@ void VrUiModel::activate_settings(float u,float v,const UiEventCallback& events)
     }
     if(v<settings_top||v>=settings_bottom||u>=scroll_x)return;
     v+=settings_scroll_;
+    if(settings_page_==UiSettingsPage::Controls)for(unsigned slot=0;slot<=10;++slot){
+        const auto rect=binding_rect(slot);
+        if(!in_rect(u,v,rect.x,rect.y,rect.w,rect.h))continue;
+        const int current=input_preferences_.desktop_buttons;
+        const int next=slot==10?kDefaultDesktopButtons:cycle_desktop_click(current,slot);
+        if(next!=current){
+            UiEvent event;event.type=UiEventType::InputPreferenceChanged;
+            event.input_preference={InputPreferenceId::DesktopButtons,next};emit(events,event);
+        }
+        return;
+    }
     if(settings_page_==UiSettingsPage::Diagnostics)for(unsigned i=0;i<diagnostics_tab_names.size();++i)
         if(in_rect(u,v,.025f+diagnostics_tab_step*i,diagnostics_tab_y,diagnostics_tab_width,diagnostics_tab_height)){
             const auto page=static_cast<UiDiagnosticsPage>(i);if(diagnostics_page_!=page){diagnostics_page_=page;++revision_;}return;

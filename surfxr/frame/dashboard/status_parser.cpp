@@ -183,6 +183,20 @@ Status parse_status(const std::string& data) {
   if (s.state != "idle" && s.state != "starting" && s.state != "streaming" &&
       s.state != "stopping" && s.state != "error")
     throw std::runtime_error("The connection service returned an unknown state.");
+  if(auto* devices=field("devices",json_type_object,false);devices&&s.state=="streaming"){
+    for(int i=0;i<2;++i){
+      auto* percent=member(devices,i?"right_battery_percent":"left_battery_percent",json_type_int);
+      if(!percent)continue;
+      const auto value=json_object_get_int64(percent);
+      if(value<0||value>100)continue;
+      s.controller_percent[i]=static_cast<int>(value);
+      s.controller_charging[i]=json_object_get_boolean(member(devices,i?"right_battery_charging":"left_battery_charging",json_type_boolean));
+    }
+    const auto hz=json_object_get_int64(member(devices,"frequency_mhz",json_type_int));
+    if(hz>=5925&&hz<=7125)s.band="6 GHz";
+    else if(hz>=4900&&hz<5925)s.band="5 GHz";
+    else if(hz>=2400&&hz<=2500)s.band="2.4 GHz";
+  }
   s.message = display_text(json_object_get_string(field("message", json_type_string, false)), 180);
   if (auto* failure = field("failure",json_type_object,false)) {
     s.failure_code = string_member(failure,"code",64);

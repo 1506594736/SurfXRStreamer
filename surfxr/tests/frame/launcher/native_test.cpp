@@ -60,6 +60,7 @@ int main(int argc, char** argv) {
     ::chmod(p.config.c_str(),0644); rejects([&] { (void)read_connection(p); },"config_permissions"); ::chmod(p.config.c_str(),0600);
     const auto network = fixture_network(); check(network["interfaces"].size() == 2,"network_interfaces");
     check(scan_sources(network).size() == 2,"both_discovery_links");
+    check(network["interfaces"].at(1)["frequency_mhz"].integer()==5975&&network["interfaces"].at(0)["frequency_mhz"].integer()==0,"radio_band_belongs_to_interface");
     check(effective_connection("direct",object({{"host","192.168.50.10"},{"local_address",""}}),network)["reason"].text() == "route_unavailable","no_link_fallback");
     check(effective_connection("direct",object({{"host",""},{"local_address",""}}),network)["reason"].text() == "discovery_required","empty_ip_discovery");
     auto unnamed = parse_network(Json::parse(R"([{"ifname":"wifi","flags":["UP"],"addr_info":[{"family":"inet","local":"192.168.50.2","prefixlen":24}]}])"),Json::array(),Json::array(),"Interface wifi\n type managed\n Unnamed/non-netdev interface\n type AP\n channel 5 (5975 MHz)\n");

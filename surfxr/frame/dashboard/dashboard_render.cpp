@@ -1,4 +1,5 @@
 #include "dashboard_art.hpp"
+#include "surfxr/button_labels.hpp"
 #include "surfxr/version.hpp"
 
 namespace surfxr::dashboard {
@@ -29,7 +30,7 @@ void header(cairo_t* cr,const Status& s){
   if(startup_visible)label=surfxr::steamvr_startup_title(*startup_state);
   if(connection_failure)label=s.failure_title;
   tile(cr,260,41,13,13,6.5,failure?Color{1,.52,.42}:accent);
-  line(cr,label,288,20,430,54,23,failure?Color{1,.65,.56}:ink,true);
+  line(cr,label,288,20,245,54,21,failure?Color{1,.65,.56}:ink,true);
   std::string detail = s.message;
   if(startup_visible)detail=surfxr::steamvr_startup_detail(*startup_state,*startup_reason);
   if (s.available && !s.configured) detail = "Open PC SurfXR Dashboard, then Find PCs and trust Frame on the PC.";
@@ -84,6 +85,16 @@ void connection_panel(cairo_t* cr,const Status& s,const std::string& host_entry_
 void settings_panel(cairo_t* cr,const Status& s){
   tile(cr,530,360,714,455,24,surface);
   const auto& rows=settings_rows(s.settings_page,s.diagnostics_page);
+  if(s.mapping_open){
+    for(int hand=0;hand<2;++hand){
+      const int x=550+344*hand;
+      tile(cr,x,451,328,263,26,{.105,.159,.23});
+      line(cr,hand?"Right controller":"Left controller",x,452,328,31,18,hand?blue:mint,true,true);
+    }
+    line(cr,"Tap to cycle / Trigger always clicks",550,710,672,30,17,muted,false,true);
+    line(cr,s.input_preferences.message,550,807,672,31,16,muted,false,true);
+    return;
+  }
   const auto* tier=s.quality.loaded?surfxr_vr_quality_profile(int(s.quality.values[0])):nullptr;
   for(size_t row=0;row<rows.size();++row){
     const auto& item=rows[row];
@@ -113,7 +124,8 @@ void settings_panel(cairo_t* cr,const Status& s){
     s.settings_page==SettingsPage::Devices?"Battery source changes the level sent to PC.":
     s.diagnostics_page==DiagnosticsPage::Gaze?"Gaze tracking required. Off keeps the Mini HUD visible.":"Optional overlays for troubleshooting.";
   const bool diagnostics=s.settings_page==SettingsPage::Diagnostics;
-  if(!diagnostics&&rows.size()<5)line(cr,note,557,rows.size()==4?745:691,659,44,18,muted);
+  if(s.settings_page==SettingsPage::Controls)line(cr,note,887,741,334,52,17,muted,false,true);
+  else if(!diagnostics&&rows.size()<5)line(cr,note,557,rows.size()==4?745:691,659,44,18,muted);
   else line(cr,note,543,811,695,28,16,muted,false,true);
 }
 } // namespace
@@ -151,9 +163,19 @@ void render(Canvas& canvas,const Status& s,int hover,int pressed,const std::stri
     if(down)bg={bg.r*.77,bg.g*.77,bg.b*.77};
     tile(cr,b.x,b.y,b.w,b.h,14,bg);
     if(over)outline(cr,b,14,ink,2.5);
+    if(i>=mapping_first){
+      const auto slot=unsigned(i-mapping_first);
+      const auto mapping=s.input_preferences.desktop_buttons;
+      const auto tint=slot<5?mint:blue;
+      tile(cr,b.x+5,b.y+5,43,40,11,surface);
+      line(cr,button_name(slot),b.x+5,b.y+5,43,40,slot<4&&i18n::language_selection()!="zh-CN"?12:18,tint,true,true);
+      line(cr,s.input_preferences.loaded?button_action(mapping,slot):"--",b.x+48,b.y,101,b.h,16,
+           active&&desktop_click(mapping,slot)!=DesktopClick::Off?ink:muted,true,true);
+      continue;
+    }
     const bool toggle=row_index>=0&&binary(rows[row_index]);
     const auto title=toggle?choice_label(rows[row_index],i%2!=0):
-      i==31?(i18n::language_selection()=="zh-CN"?"简体中文":"English"):
+      i==mapping_toggle&&s.mapping_open?"Back to controls":i==31?(i18n::language_selection()=="zh-CN"?"简体中文":"English"):
       i==28?"Edit address":i==27?"Remember PC":i==26&&connection.discovering?"Searching…":b.title;
     const Color fg=primary?Color{.035,.10,.14}:off?ink:chosen?mint:i==2&&active?Color{1,.65,.63}:active?ink:dim;
     if(i==27){

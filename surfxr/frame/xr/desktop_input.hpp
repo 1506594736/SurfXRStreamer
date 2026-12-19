@@ -22,10 +22,22 @@ struct HudChord {
         if(latched)for(auto& h:frame.hands)h.buttons&=~ButtonThumbstick;
     }
 };
-inline void apply_desktop_buttons(UiHand& ui,const TrackingController& controller,unsigned hand){
+inline void apply_desktop_buttons(UiHand& ui,const TrackingController& controller,unsigned hand,int mapping=kDefaultDesktopButtons){
     if(controller.profile!=TrackingProfile::SteamFrame)return;
     const auto down=controller.buttons&controller.buttons_active;
-    ui.select=ui.select||(down&(ButtonBumper|ButtonTrigger|(hand?ButtonA:ButtonDpadDown)));
-    ui.right_click=ui.right_click||(down&(hand?ButtonB:ButtonDpadLeft));
+    // The OpenXR compatibility action also binds B. Use raw buttons exclusively here.
+    ui.right_click=false;
+    ui.select|=(down&ButtonTrigger)!=0;
+    constexpr std::array<std::uint32_t,10> buttons{ButtonDpadUp,ButtonDpadLeft,ButtonDpadRight,ButtonDpadDown,ButtonBumper,
+        ButtonY,ButtonX,ButtonB,ButtonA,ButtonBumper};
+    const unsigned start=hand?5:0;
+    for(unsigned slot=start;slot<start+5;++slot)if(down&buttons[slot]){
+        switch(desktop_click(mapping,slot)){
+        case DesktopClick::Left:ui.select=true;break;
+        case DesktopClick::Right:ui.right_click=true;break;
+        case DesktopClick::Middle:ui.middle_click=true;break;
+        case DesktopClick::Off:break;
+        }
+    }
 }
 }

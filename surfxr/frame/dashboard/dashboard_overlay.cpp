@@ -1,3 +1,4 @@
+#include <ctime>
 #include "dashboard_runtime.hpp"
 #include "surfxr/battery.hpp"
 
@@ -48,6 +49,9 @@ int run(bool show) {
     const bool visible = dashboard.visible();
     if (now >= next_status) {
       auto updated = merge_status(request(directory, "status"), status);
+      const auto stamp=std::time(nullptr);
+      std::tm local{};char clock[6]{};
+      if(localtime_r(&stamp,&local)&&std::strftime(clock,sizeof(clock),"%H:%M",&local))updated.clock_text=clock;
       const auto battery=battery_monitor.raw_headset();
       updated.raw_battery_percent=battery.percent;updated.raw_battery_charging=battery.charging;
       if (!(updated == status)) { status = std::move(updated); dirty = true; }

@@ -55,7 +55,7 @@ Json parse_network(const Json& addresses, const Json& routes, const Json& neighb
       try {
         auto local = ipv4(item["local"]); const auto prefix = item["prefixlen"].integer(-1);
         if (prefix < 0 || prefix > 32) continue;
-        interfaces.push(object({{"name", name}, {"address", local}, {"prefix", prefix}, {"kind", kind}, {"up", up}}));
+        interfaces.push(object({{"name", name}, {"address", local}, {"prefix", prefix}, {"kind", kind}, {"up", up}, {"frequency_mhz",radio.frequency}}));
       } catch (...) {}
     }
   }

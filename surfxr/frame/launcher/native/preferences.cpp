@@ -111,7 +111,7 @@ Json Controller::preferences(int family, bool ok, const std::string& message) {
 Json Controller::change_preference(int family, const Json& request) {
   const auto name = request["setting"].text(); auto it = std::find(names[family].begin(), names[family].end(), name);
   if (it == names[family].end() || !request["value"].is(json_type_int)) return preferences(family, false, "Invalid request.");
-  const auto n = request["value"].integer(); if (n < -1 || n > 1000) return preferences(family, false, "Invalid request.");
+  const auto n = request["value"].integer(); if (n < -1 || n > (family==2&&name=="desktop_buttons"?kMaxDesktopButtons:1000)) return preferences(family, false, "Invalid request.");
   const int value = static_cast<int>(n), index = static_cast<int>(it - names[family].begin()), id = family ? index : stream_ids[index];
   const auto current = preferences(family)[groups[family]];
   const bool saved_surfxr_gaze = family == 0 && name == "foveated_streaming" && current["gaze_editable"].boolean() && !child_ && result()["backend"].text() == "surfxr";

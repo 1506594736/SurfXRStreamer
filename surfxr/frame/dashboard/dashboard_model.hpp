@@ -200,6 +200,10 @@ struct Status {
   QualitySettings quality;
   QualitySettings image_quality;
   InputPreferencesPanel input_preferences;
+  std::array<int,2> controller_percent{-1,-1};
+  std::array<bool,2> controller_charging{};
+  std::string band="--",clock_text;
+  bool mapping_open=false;
   int raw_battery_percent=-1;
   bool raw_battery_charging=false;
   SettingsPage settings_page = SettingsPage::Stream;
@@ -208,7 +212,8 @@ struct Status {
   int healthy_links = -1;
   std::string active_transport,active_video_strategy;
   bool operator==(const Status& b) const {
-    return raw_battery_percent==b.raw_battery_percent&&raw_battery_charging==b.raw_battery_charging&&
+    return controller_percent==b.controller_percent&&controller_charging==b.controller_charging&&band==b.band&&clock_text==b.clock_text&&
+           mapping_open==b.mapping_open&&raw_battery_percent==b.raw_battery_percent&&raw_battery_charging==b.raw_battery_charging&&
            available == b.available && configured == b.configured && ok == b.ok &&
            state == b.state && message == b.message && host == b.host &&
            failure_code == b.failure_code && failure_title == b.failure_title && failure_detail == b.failure_detail &&
@@ -234,6 +239,8 @@ struct Status {
 // snapshot without replacing it with defaults after every status poll.
 inline Status merge_status(Status updated, const Status& previous) {
   updated.settings_page = previous.settings_page;
+  updated.clock_text=previous.clock_text;
+  updated.mapping_open=previous.mapping_open;
   updated.diagnostics_page = previous.diagnostics_page;
   // Battery is sampled locally even while the connection service is idle.
   updated.raw_battery_percent=previous.raw_battery_percent;

@@ -368,7 +368,7 @@ void XrDisplay::Impl::input(XrTime local_display_time) {
             read(raw.click,tracked_hand.buttons_active,tracked_hand.buttons);read(raw.touch,tracked_hand.touches_active,tracked_hand.touches);
         }
         if(!vr_mode||ui_.keyboard_panel().visible){
-            apply_desktop_buttons(hands[i],tracked_hand,i);
+            apply_desktop_buttons(hands[i],tracked_hand,i,mini_hud_preferences_.desktop_buttons);
             if(tracked_hand.buttons&tracked_hand.buttons_active&ButtonThumbstick){
                 if(mini_hud_preferences_.stick_middle)hands[i].middle_click=true;else hands[i].right_click=true;
             }
@@ -386,6 +386,11 @@ void XrDisplay::Impl::input(XrTime local_display_time) {
         if(hands[i].active){++stats_.active_hand_frames;++stats_.hand_active_frames[i];}
     }
     if(query_battery&&callbacks_.controller_batteries)callbacks_.controller_batteries(controller_batteries);
+    if(!ui_.settings_visible())next_menu_status_={};
+    else if(callbacks_.device_status&&battery_now>=next_menu_status_){
+        next_menu_status_=battery_now+std::chrono::seconds(1);
+        ui_.set_device_status(callbacks_.device_status());
+    }
     const bool capture_eligible=frame_session&&vr_mode&&tracking.focused&&tracking.visible&&
         tracking.prediction_time_valid&&tracking.stage_locatable&&tracking.optics_valid&&
         ui_.input_preferences().vr_controllers_enabled&&!exit_requested_&&

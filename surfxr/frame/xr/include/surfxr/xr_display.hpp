@@ -264,6 +264,7 @@ struct XrUiCallbacks {
     std::function<void()> toggle_mode; // request only; caller owns protocol transition
     std::function<RemoteSettingsSnapshot()> settings; // bounded shared snapshot, no network I/O
     std::function<ImageQualityPreferences()> image_quality; // local GPU options, no PC command
+    std::function<UiDeviceStatus()> device_status;
     std::function<InputPreferences()> input_preferences; // remote controller gate, not local UI
     std::function<void(const std::array<DeviceBattery,2>&)> controller_batteries; // copied once per second
     std::function<void(DeviceBattery,std::uint64_t)> headset_battery; // runtime value and original sample time

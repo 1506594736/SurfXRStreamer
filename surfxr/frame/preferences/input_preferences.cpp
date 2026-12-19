@@ -24,14 +24,14 @@ constexpr std::size_t max_bytes=4096;
 constexpr const char* keys[]{"VR_CONTROLLERS_ENABLED","PERFORMANCE_OVERLAY","GAZE_DEBUG_OVERLAY","BOUNDARY_SYNC_ENABLED","SYNC_RAW_BATTERY",
     "MINI_HUD_ENABLED","MINI_HUD_FPS","MINI_HUD_LATENCY","MINI_HUD_FRAME_TIME","MINI_HUD_DECODE",
     "MINI_HUD_GAZE_ONLY","MINI_HUD_GAZE_MARKER","MINI_HUD_X","MINI_HUD_Y","MINI_HUD_SCALE","TRANSITION_HUD_ENABLED","CLIPBOARD_SYNC",
-    "POINTER_STABILIZATION","HORIZONTAL_SCROLL","STICK_MIDDLE","HUD_SHORTCUT","HUD_DETAILS"};
+    "POINTER_STABILIZATION","HORIZONTAL_SCROLL","STICK_MIDDLE","HUD_SHORTCUT","HUD_DETAILS","DESKTOP_BUTTONS"};
 constexpr bool InputPreferences::* flags[]{&InputPreferences::vr_controllers_enabled,&InputPreferences::performance_overlay,
     &InputPreferences::gaze_debug_overlay,&InputPreferences::boundary_sync_enabled,&InputPreferences::sync_raw_battery,
     &InputPreferences::mini_hud_enabled,&InputPreferences::mini_hud_fps,&InputPreferences::mini_hud_latency,
     &InputPreferences::mini_hud_frame_time,&InputPreferences::mini_hud_decode,&InputPreferences::mini_hud_gaze_only,&InputPreferences::mini_hud_gaze_marker};
 constexpr int InputPreferences::* numbers[]{&InputPreferences::mini_hud_x,&InputPreferences::mini_hud_y,&InputPreferences::mini_hud_scale};
 constexpr bool InputPreferences::* controls[]{&InputPreferences::pointer_stabilization,&InputPreferences::horizontal_scroll,&InputPreferences::stick_middle,&InputPreferences::hud_shortcut,&InputPreferences::hud_details};
-static_assert(std::size(keys)==kInputPreferenceCount&&std::size(flags)+std::size(numbers)+2+std::size(controls)==kInputPreferenceCount);
+static_assert(std::size(keys)==kInputPreferenceCount&&std::size(flags)+std::size(numbers)+3+std::size(controls)==kInputPreferenceCount);
 bool valid_path(const std::string& path){return !path.empty()&&path.front()=='/'&&path.size()<4096&&path.find('\0')==std::string::npos;}
 #ifndef _WIN32
 struct File {int fd;explicit File(int value):fd(value){}~File(){if(fd>=0)::close(fd);}File(const File&)=delete;};
@@ -96,6 +96,7 @@ int input_preference_value(const InputPreferences& p,InputPreferenceId id) noexc
     if(id==InputPreferenceId::ClipboardSync)return p.clipboard_sync;
     if(id==InputPreferenceId::TransitionHudEnabled)return p.transition_hud_enabled;
     const auto index=static_cast<unsigned>(id);if(index>=kInputPreferenceCount)return -1;
+    if(id==InputPreferenceId::DesktopButtons)return p.desktop_buttons;
     if(index>=17)return p.*controls[index-17];
     return index<std::size(flags)?int(p.*flags[index]):p.*numbers[index-std::size(flags)];
 }
@@ -104,6 +105,7 @@ bool apply_input_preference_change(InputPreferences& p,InputPreferenceChange c) 
     if(c.id==InputPreferenceId::ClipboardSync){p.clipboard_sync=c.value!=0;return true;}
     if(c.id==InputPreferenceId::TransitionHudEnabled){p.transition_hud_enabled=c.value!=0;return true;}
     const auto index=static_cast<unsigned>(c.id);
+    if(c.id==InputPreferenceId::DesktopButtons){p.desktop_buttons=c.value;return true;}
     if(index>=17){p.*controls[index-17]=c.value!=0;return true;}
     if(index<std::size(flags))p.*flags[index]=c.value!=0;
     else p.*numbers[index-std::size(flags)]=c.value;
@@ -122,9 +124,9 @@ bool parse_input_preferences(const std::string& text,InputPreferences& output) n
     try{
         if(text.size()>max_bytes||!std::all_of(text.begin(),text.end(),[](unsigned char c){return (c>=32&&c<=126)||c=='\n'||c=='\r'||c=='\t';}))return false;
         std::istringstream input(text);input.imbue(std::locale::classic());std::string word,version;
-        if(!(input>>word>>version)||!preference_format_matches(word,"INPUT_PREFERENCES")||(version!="1"&&version!="2"&&version!="3"&&version!="4"&&version!="5"&&version!="6"&&version!="7"&&version!="8"&&version!="9"&&version!="10"&&version!="11"))return false;
+        if(!(input>>word>>version)||!preference_format_matches(word,"INPUT_PREFERENCES")||(version!="1"&&version!="2"&&version!="3"&&version!="4"&&version!="5"&&version!="6"&&version!="7"&&version!="8"&&version!="9"&&version!="10"&&version!="11"&&version!="12"))return false;
         InputPreferences parsed;
-        const auto count=version=="11"?kInputPreferenceCount:version=="10"?17:(version=="7"||version=="8"||version=="9")?16:version=="6"?15:static_cast<std::size_t>(version[0]-'0');
+        const auto count=version=="12"?kInputPreferenceCount:version=="11"?22:version=="10"?17:(version=="7"||version=="8"||version=="9")?16:version=="6"?15:static_cast<std::size_t>(version[0]-'0');
         for(unsigned i=0;i<count;++i){int value=0;if(!(input>>word>>value)||word!=keys[i]||!apply_input_preference_change(parsed,{static_cast<InputPreferenceId>(i),value}))return false;}
         if(version=="8")for(unsigned slot=0;slot<2;++slot){
             if(!(input>>word)||word!=(slot?"INPUT_MODE_SHORTCUT":"INPUT_METHOD_SHORTCUT"))return false;
@@ -138,7 +140,7 @@ bool parse_input_preferences(const std::string& text,InputPreferences& output) n
                 for(const auto& chord:kDefaultInputShortcuts)if(std::find(parsed.input_shortcuts.begin(),parsed.input_shortcuts.end(),chord)==parsed.input_shortcuts.end())parsed.input_shortcuts.push_back(chord);
             }
         }
-        if(version=="9"||version=="10"||version=="11"){
+        if(version=="9"||version=="10"||version=="11"||version=="12"){
             unsigned size;if(!(input>>word>>size)||word!="SHORTCUTS"||size>kMaxKeyboardShortcuts)return false;
             parsed.input_shortcuts.assign(size,{});
             for(auto& chord:parsed.input_shortcuts){
@@ -152,9 +154,11 @@ bool parse_input_preferences(const std::string& text,InputPreferences& output) n
     }catch(...){return false;}
 }
 std::string encode_input_preferences(const InputPreferences& p){
+    const bool mapped=p.desktop_buttons!=kDefaultDesktopButtons;
+    if(mapped&&!valid_input_preference_change({InputPreferenceId::DesktopButtons,p.desktop_buttons}))throw std::invalid_argument("invalid_desktop_buttons");
     const bool extended=!p.pointer_stabilization||!p.horizontal_scroll||!p.stick_middle||p.hud_shortcut||p.hud_details;
-    std::ostringstream output;output.imbue(std::locale::classic());output<<"SURFXR_FRAME_INPUT_PREFERENCES "<<(extended?11:p.clipboard_sync?10:9)<<"\n";
-    for(unsigned i=0;i<(extended?kInputPreferenceCount:p.clipboard_sync?17:16);++i)output<<keys[i]<<' '<<input_preference_value(p,static_cast<InputPreferenceId>(i))<<'\n';
+    std::ostringstream output;output.imbue(std::locale::classic());output<<"SURFXR_FRAME_INPUT_PREFERENCES "<<(mapped?12:extended?11:p.clipboard_sync?10:9)<<"\n";
+    for(unsigned i=0;i<(mapped?kInputPreferenceCount:extended?22:p.clipboard_sync?17:16);++i)output<<keys[i]<<' '<<input_preference_value(p,static_cast<InputPreferenceId>(i))<<'\n';
     if(p.input_shortcuts.size()>kMaxKeyboardShortcuts)throw std::invalid_argument("too_many_shortcuts");
     output<<"SHORTCUTS "<<p.input_shortcuts.size()<<'\n';
     for(const auto& chord:p.input_shortcuts){

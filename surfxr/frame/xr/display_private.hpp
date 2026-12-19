@@ -244,7 +244,7 @@ struct XrDisplay::Impl {
     bool gaze_debug_enabled_=false;
     std::array<UiPose,2> gaze_debug_eye_poses_{};
     std::array<std::array<float,4>,2> gaze_debug_fov_{};
-    Clock::time_point next_battery_query_{};
+    Clock::time_point next_battery_query_{},next_menu_status_{};
     float last_refresh_preference_=0,last_reported_refresh_=0;
     std::uint64_t last_refresh_reply_=0;
 

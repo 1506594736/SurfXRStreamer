@@ -17,6 +17,12 @@ inline constexpr std::array<const char*,5> tab_names{"STREAM","IMAGE","DEVICES",
 inline constexpr float diagnostics_tab_y=.68f,diagnostics_tab_step=.245f,diagnostics_tab_width=.225f,diagnostics_tab_height=.085f;
 inline constexpr std::array<const char*,4> diagnostics_tab_names{"OVERLAYS","HUD CONTENT","HUD LAYOUT","HUD GAZE"};
 inline constexpr float page_x(unsigned i){return i==4?controls_x:tab_x+tab_step*i;}
+struct BindingRect {float x,y,w,h;};
+inline constexpr BindingRect binding_rect(unsigned slot){
+    if(slot==10)return {.406f,.57f,.15f,.09f};
+    constexpr float dx[]{.091f,0,.182f,.091f,.091f},dy[]{.074f,.148f,.148f,.222f,0};
+    return {.031f+.57f*(slot/5)+dx[slot%5],.486f+dy[slot%5],.172f,.067f};
+}
 struct PreferenceRow { UiSettingsPage page;InputPreferenceId id;float x,y;const char* label;const char* note;UiDiagnosticsPage diagnostics=UiDiagnosticsPage::Overlays; };
 inline constexpr std::array<PreferenceRow,22> preference_rows{{
   {UiSettingsPage::Controls,InputPreferenceId::PointerStabilization,.025f,.20f,"Pointer stabilization","Smooth small movements"},

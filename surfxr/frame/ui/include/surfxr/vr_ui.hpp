@@ -13,6 +13,11 @@ enum class UiSettingsPage { Stream, Image, Devices, Diagnostics, Controls };
 enum class UiDiagnosticsPage { Overlays, Content, Layout, Gaze };
 inline constexpr float kUiMinPanelWidthM=.35f;
 inline constexpr float kUiMaxPanelWidthM=8.f;
+struct UiDeviceStatus {
+    std::array<int,3> percent{-1,-1,-1};
+    std::array<bool,3> charging{};
+    int network_ms=-1;
+};
 struct DesktopCaptureStatus {bool supported=false;unsigned requested=15,accepted=15;};
 struct UiVec3 {float x=0,y=0,z=0;};
 struct UiQuat {float x=0,y=0,z=0,w=1;};
@@ -131,6 +136,10 @@ public:
     const ImageQualityPreferences& image_quality() const {return image_quality_;}
     void set_input_preferences(const InputPreferences& preferences);
     const InputPreferences& input_preferences() const {return input_preferences_;}
+    void set_device_status(UiDeviceStatus value){
+        if(devices_.percent==value.percent&&devices_.charging==value.charging&&devices_.network_ms==value.network_ms)return;
+        devices_=value;++revision_;
+    }
     void set_system_capture_status(bool available,bool active){
         if(system_capture_available_!=available||system_capture_active_!=active){
             system_capture_available_=available;system_capture_active_=active;++revision_;
@@ -197,6 +206,7 @@ private:
     InputPreferences input_preferences_;
     UiSettingsPage settings_page_=UiSettingsPage::Stream;
     UiDiagnosticsPage diagnostics_page_=UiDiagnosticsPage::Overlays;
+    UiDeviceStatus devices_{};
     DesktopCaptureStatus capture_status_{};
     int shortcut_slot_=-1;KeyboardShortcut shortcut_draft_{};
     unsigned shortcut_offset_=0;bool shortcut_edit_=false;std::array<float,2> shortcut_repeat_{};

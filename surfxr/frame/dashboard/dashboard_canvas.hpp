@@ -32,7 +32,8 @@ inline PangoLayout* text_layout(cairo_t* cr,const std::string& value,double size
 struct Button { double x, y, w, h; const char* title; const char* subtitle; };
 constexpr int exit_button = 29;
 // These same rectangles drive rendering, ray hits and release validation.
-constexpr std::array<Button,43> buttons{{
+constexpr int mapping_toggle=43,mapping_reset=44,mapping_first=45;
+constexpr std::array<Button,55> buttons{{
   {36,94,594,158,"Desktop","Your displays in VR"},
   {650,94,594,158,"SteamVR","Enter PC VR"},
   {1052,273,192,62,"Disconnect",""},
@@ -49,7 +50,8 @@ constexpr std::array<Button,43> buttons{{
   {824,385,124,55,"Devices",""},{961,385,124,55,"Diagnostics",""},
   {550,741,159,49,"Overlays",""},{721,741,159,49,"HUD content",""},
   {892,741,159,49,"HUD layout",""},{1063,741,159,49,"HUD gaze",""},
-  {1098,385,124,55,"Controls",""},{},{}
+  {1098,385,124,55,"Controls",""},{},{},
+  {550,741,320,52,"Button mapping",""},{892,741,330,52,"Reset bindings",""}
 }};
 inline bool same_choice(const ConnectionChoice& a, const ConnectionChoice& b) {
   return a.host == b.host && a.local_address == b.local_address;
@@ -74,6 +76,11 @@ inline double next_value(const QualitySettings& q, size_t row, bool plus) {
   return q.values[row];
 }
 inline Button button_rect(int index){
+  if(index>=mapping_first){
+    const int slot=index-mapping_first;
+    constexpr double dx[]{81,0,162,81,81},dy[]{56,112,112,168,0};
+    return {558.+(slot/5)*344+dx[slot%5],486.+dy[slot%5],150,50,"",""};
+  }
   auto b=buttons.at(static_cast<size_t>(index));
   const int row=setting_row_index(index);
   if(row==4)return {index==41?1118.:1006.,740.,104,56,index==41?"+":"-",""};
@@ -83,6 +90,8 @@ inline Button button_rect(int index){
 inline bool visible(const Status& s, int index) {
   if(index<0||index>=static_cast<int>(buttons.size()))return false;
   if((index>=18&&index<=25)||index==30||index==32||index==33)return false;
+  if(index>=mapping_toggle)return s.settings_page==SettingsPage::Controls&&(index==mapping_toggle||s.mapping_open);
+  if(s.mapping_open&&setting_row_index(index)>=0)return false;
   if(index==31)return true;
   if(is_diagnostics_button(index))return s.settings_page==SettingsPage::Diagnostics;
   const int row=setting_row_index(index);
@@ -90,11 +99,13 @@ inline bool visible(const Status& s, int index) {
 }
 inline bool enabled(const Status& s, int index) {
   if(!visible(s,index))return false;
-  if(index==exit_button||index==31)return true;
+  if(index==exit_button||index==31||index==mapping_toggle)return true;
   if(is_page_button(index))return index!=page_button(s.settings_page);
   if(is_diagnostics_button(index))return index!=36+static_cast<int>(s.diagnostics_page);
   if(index<3)return index==2?s.can_stop():s.can_select(index==1?"vr":"desktop");
   if(!s.available||s.state=="stopping")return false;
+  if(index>=mapping_reset)return s.input_preferences.loaded&&s.input_preferences.editable&&
+    (index!=mapping_reset||s.input_preferences.desktop_buttons!=kDefaultDesktopButtons);
   if(index==26)return s.connection.surfxr_version=="21.0.0-dev14"&&!s.connection.discovering;
   if(index==27||index==28)return s.connection.loaded;
   if(index<6)return s.connection.loaded&&profile_index(s.connection.profile)!=static_cast<size_t>(index-3);
@@ -109,7 +120,12 @@ inline bool enabled(const Status& s, int index) {
 }
 inline Status activate(const std::string& directory, const Status& status, int index) {
   if (!enabled(status, index)) return status;
-  if(is_page_button(index)){auto updated=status;updated.settings_page=index==40?SettingsPage::Controls:index==16?SettingsPage::Stream:index==17?SettingsPage::Image:index==34?SettingsPage::Devices:SettingsPage::Diagnostics;return updated;}
+  if(index==mapping_toggle){auto updated=status;updated.mapping_open=!updated.mapping_open;return updated;}
+  if(index>=mapping_reset){
+    const int next=index==mapping_reset?kDefaultDesktopButtons:cycle_desktop_click(status.input_preferences.desktop_buttons,index-mapping_first);
+    return merge_status(save_input_preference(directory,next,static_cast<unsigned>(InputPreferenceId::DesktopButtons)),status);
+  }
+  if(is_page_button(index)){auto updated=status;updated.mapping_open=false;updated.settings_page=index==40?SettingsPage::Controls:index==16?SettingsPage::Stream:index==17?SettingsPage::Image:index==34?SettingsPage::Devices:SettingsPage::Diagnostics;return updated;}
   if(is_diagnostics_button(index)){auto updated=status;updated.diagnostics_page=static_cast<DiagnosticsPage>(index-36);return updated;}
   if(index==31){const auto selected=i18n::language_selection();i18n::select_language(selected=="zh-CN"?"en":"zh-CN");return status;}
   if (index == exit_button) { stop_requested = 1; return status; }

@@ -61,7 +61,7 @@ inline void viewer_command_checks(const char* directory){
     send("input 16 1\n");commands.poll();
     const auto clipboard=commands.poll_input();
     require(clipboard&&clipboard->first==16&&clipboard->second==1,"clipboard_opt_in_missing");
-    for(const auto* invalid:{"input 22 0\n","input 17 2\n","input 16 2\n","input 4 2\n","input 0 2\n","input 0 -1\n","input 0 1x\n","input 0 0\nextra", "input 00 1\n","input 0 -0\n","input 12 023\n"})send(invalid);
+    for(const auto* invalid:{"input 23 0\n","input 17 2\n","input 16 2\n","input 4 2\n","input 0 2\n","input 0 -1\n","input 0 1x\n","input 0 0\nextra", "input 00 1\n","input 0 -0\n","input 12 023\n"})send(invalid);
     commands.poll();require(!commands.poll_input(),"invalid_controller_preference_accepted");
     require(!commands.poll_timing(),"timing_command_invented");
     send("timing 1\n");commands.poll();require(commands.poll_timing()==std::optional<bool>{true}&&!commands.poll_timing(),"timing_enable_not_consumed");

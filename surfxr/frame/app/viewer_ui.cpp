@@ -156,6 +156,7 @@ surfxr::XrUiCallbacks ViewerUi::callbacks(){
             metrics.sync_raw_battery=input_preferences.sync_raw_battery;
             metrics.pointer_stabilization=input_preferences.pointer_stabilization;
             metrics.horizontal_scroll=input_preferences.horizontal_scroll;
+            metrics.desktop_buttons=input_preferences.desktop_buttons;
             metrics.stick_middle=input_preferences.stick_middle;
             metrics.hud_shortcut=input_preferences.hud_shortcut;
             metrics.hud_details=input_preferences.hud_details;
@@ -272,6 +273,19 @@ surfxr::XrUiCallbacks ViewerUi::callbacks(){
         return state;
     };
     ui.image_quality=[this]{return image_quality;};
+    ui.device_status=[this]{
+        const auto now=battery_monotonic_ns();
+        const auto battery=battery_monitor.snapshot(now);
+        const auto hmd=battery_monitor.raw_headset(now);
+        UiDeviceStatus status;
+        status.percent={hmd.percent,battery.controllers[0].percent,battery.controllers[1].percent};
+        status.charging={hmd.charging,battery.controllers[0].charging,battery.controllers[1].charging};
+        const auto remote=vr.settings_snapshot();
+        const auto& pc=remote.performance;
+        if(remote.capabilities.connected&&remote.capabilities.vr_active&&pc.fresh(now)&&pc.network_us&&pc.encode_us)
+            status.network_ms=int((pc.network_us+500)/1000);
+        return status;
+    };
     ui.input_preferences=[this]{return input_preferences;};
     ui.controller_batteries=[this](const auto& values){battery_monitor.publish_controllers(values);};
     ui.headset_battery=[this](auto value,auto sampled_ns){battery_monitor.publish_headset_runtime(value,sampled_ns);};

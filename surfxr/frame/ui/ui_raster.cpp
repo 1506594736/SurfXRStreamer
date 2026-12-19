@@ -1,3 +1,4 @@
+#include "surfxr/button_labels.hpp"
 #include "ui_helpers.hpp"
 #include "localized_text.hpp"
 #include "surfxr/localization.hpp"
@@ -244,6 +245,16 @@ void VrUiModel::raster_settings(std::uint8_t* pixels,unsigned w,unsigned h,unsig
     };
     const unsigned title_scale=std::clamp(w/320,1u,6u),label_scale=std::clamp(w/480,1u,4u),value_scale=std::clamp(w/670,1u,3u);
     (void)title_scale;
+    const auto ms=devices_.network_ms;
+    text(.332f,.143f,i18n::translate("Network est.")+"  "+(ms<0?"--":std::to_string(ms)+" ms"),value_scale,ms<0?quiet:sky,.17f);
+    for(unsigned device=0;device<3;++device){
+        const int value=devices_.percent[device];
+        const std::string name=device?(device==1?"L":"R"):i18n::translate("Headset");
+        const bool known=value>=0&&value<=100;
+        const auto tint=!known?quiet:value<=15?Rgba{255,114,101,255}:value<=30?Rgba{255,203,115,255}:mint;
+        const auto label=name+"  "+(known?std::to_string(value)+"%"+(devices_.charging[device]?"+":""):"--");
+        text(device==0?.69f:device==1?.81f:.90f,.143f,label,value_scale,tint,device==0?.113f:.077f);
+    }
     for(unsigned i=0;i<tab_names.size();++i){
         const bool selected=settings_page_==static_cast<UiSettingsPage>(i);
         button(page_x(i),.025f,tab_width,.10f,tab_names[i],true,selected);
@@ -301,9 +312,19 @@ void VrUiModel::raster_settings(std::uint8_t* pixels,unsigned w,unsigned h,unsig
     }
     const auto& c=remote_settings_.capabilities;
     if(settings_page_==UiSettingsPage::Controls){
-        text(.025f,.54f,"Trigger / A = left click     B = right click",label_scale,white,.90f);
-        text(.025f,.62f,"Grip + stick = distance / size",label_scale,quiet,.90f);
-        text(.025f,.70f,"View twice = Desktop / SteamVR",label_scale,quiet,.90f);
+        for(unsigned hand=0;hand<2;++hand){
+            const float x=.025f+.57f*hand;
+            box(x,.48f,.366f,.302f,panel);
+            text(x+.009f,.502f,hand?"Right controller":"Left controller",value_scale,hand?sky:mint,.085f);
+        }
+        for(unsigned slot=0;slot<=10;++slot){
+            const auto r=binding_rect(slot);
+            const int mapping=input_preferences_.desktop_buttons;
+            button(r.x,r.y,r.w,r.h,slot==10?"Reset bindings":binding_label(mapping,slot),slot!=10||mapping!=kDefaultDesktopButtons);
+        }
+        text(.406f,.50f,"Button mapping",label_scale,mint,.15f);
+        text(.406f,.69f,"Tap to cycle",value_scale,quiet,.15f);
+        text(.406f,.737f,"Trigger always clicks",value_scale,quiet,.15f);
     }
     if(settings_page_==UiSettingsPage::Stream){
     const auto tier=int(remote_settings_.at(SettingId::VrGraphicsQuality).requested);
@@ -359,7 +380,7 @@ void VrUiModel::raster_settings(std::uint8_t* pixels,unsigned w,unsigned h,unsig
     const auto status=c.vr_status==VrMenuStatus::Idle?(c.vr_active?"VR: STREAMING":(c.vr_ready?"VR: READY":"VR: NOT READY")):vr_menu_status_text(c.vr_status);
     text(.025f,.945f,status,value_scale,c.vr_status==VrMenuStatus::Idle?mint:Rgba{255,203,115,255},.265f);
     const char* note=settings_page_==UiSettingsPage::Stream?"QUALITY / FPS CHANGES MAY REQUIRE A STEAMVR RESTART.":
-      settings_page_==UiSettingsPage::Controls?"Local controls apply immediately":settings_page_==UiSettingsPage::Image?"IMAGE EFFECTS APPLY ON THIS FRAME.":
+      settings_page_==UiSettingsPage::Controls?"View twice = Desktop / SteamVR":settings_page_==UiSettingsPage::Image?"IMAGE EFFECTS APPLY ON THIS FRAME.":
       settings_page_==UiSettingsPage::Devices?"LOCAL MENUS REMAIN AVAILABLE WHEN PC CONTROLLERS ARE OFF.":"OPTIONAL OVERLAYS FOR TROUBLESHOOTING.";
     text(.30f,.945f,note,value_scale,{165,194,216,255},.43f);
     button(.755f,.925f,.22f,.065f,"RESET ALL LAYOUT",true);

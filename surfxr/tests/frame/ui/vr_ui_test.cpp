@@ -41,11 +41,13 @@ struct LayoutTestDirectory {
 };
 #endif
 }
+#include "binding_checks.hpp"
 void keyboard_checks();
 void pointer_checks();
 int vr_ui_self_test(){
     keyboard_checks();
     pointer_checks();
+    binding_checks();
     unsigned groups=0;UiPanel p;p.pose.position.z=-2;p.width=2;p.height=1;
     {Fixture f;f.hands={};f.tick();f.events.clear();
         const auto command=[&](const UiEvent& e){f.events.push_back(e);};
@@ -451,10 +453,11 @@ int vr_ui_self_test(){
 int main(int argc,char** argv){
     if(argc>=3&&(std::strcmp(argv[1],"--preview-settings")==0||std::strcmp(argv[1],"--preview-keyboard")==0)){
         try{
-            bool bottom=false,local=false,devices=false,diagnostics=false;unsigned hud_page=0;
+            bool controls=false,bottom=false,local=false,devices=false,diagnostics=false;unsigned hud_page=0;
             for(int i=3;i<argc;++i){
                 if(std::strcmp(argv[i],"--scroll-bottom")==0)bottom=true;
                 else if(std::strcmp(argv[i],"--local-image")==0)local=true;
+                else if(std::strcmp(argv[i],"--controls")==0)controls=true;
                 else if(std::strcmp(argv[i],"--devices")==0)devices=true;
                 else if(std::strcmp(argv[i],"--diagnostics")==0)diagnostics=true;
                 else if(std::strcmp(argv[i],"--mini-hud")==0&&i+1<argc){
@@ -474,6 +477,8 @@ int main(int argc,char** argv){
                 hands[0].aim=surfxr::aim_at(model.keyboard_panel(),u,v);
                 hands[0].select=false;model.update(hands,.02f,{});hands[0].select=true;model.update(hands,.02f,{});hands[0].select=false;model.update(hands,.02f,{});
             };
+            model.set_device_status({{96,82,14},{true,false,false},5});
+            if(controls)click(.085f,.075f);
             if(local)click(.38f,.075f);
             if(devices)click(.50f,.075f);
             if(diagnostics)click(.63f,.075f);

@@ -129,7 +129,11 @@ A small notice appears in the lower right during initial connection, mode change
 
 #### Desktop and panel controls
 
-Aim the controller ray at the target first. These controls apply to the PC desktop and SurfXR panels.
+Open **Controls → Button mapping** in the headset Dashboard or **Settings → Controls** in the stream. Use the trigger to cycle each D-pad direction, A/B/X/Y and either bumper through Off, Left click, Right click and Middle click. Changes persist on the headset. **Reset bindings** restores these ten buttons. Triggers always left-click. SteamVR game bindings stay independent.
+
+The Dashboard header shows local time, the active streaming interface’s wireless band and battery levels for the headset and both controllers (L/R). In-stream settings show estimated VR network time. A plus sign indicates charging, red indicates 15% or less and `--` indicates unavailable data.
+
+Aim the controller ray at the target first. The table lists the default controls.
 
 | Action | How to do it |
 |---|---|

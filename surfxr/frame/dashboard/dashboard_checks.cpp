@@ -19,7 +19,8 @@ Status example(const std::string& state) {
   s.available = s.configured = s.ok = true;
   s.raw_battery_percent=96;s.raw_battery_charging=true; // Offline preview fixture.
   s.host = "10.35.78.27";
-  s.state = state;
+  s.state = state;s.clock_text="21:30";
+  if(state=="streaming"){s.controller_percent={82,14};s.band="6 GHz";}
   s.mode = "vr";
   s.message = state == "streaming" ? "Streaming is active. You can disconnect here at any time." :
               state == "error" ? "No new desktop frame decoded within 10 seconds; source, keyframe and stream recovery exhausted." :
@@ -86,7 +87,8 @@ void self_test() {
   require(keyboard.accept(&keyboard_api, key_event, entered) && entered.empty());
   for(auto category:{SettingsPage::Stream,SettingsPage::Image,SettingsPage::Devices,SettingsPage::Diagnostics,SettingsPage::Controls}){
     for(auto diagnostics:{DiagnosticsPage::Overlays,DiagnosticsPage::Content,DiagnosticsPage::Layout,DiagnosticsPage::Gaze}){
-    auto page=example("idle");page.settings_page=category;page.diagnostics_page=diagnostics;
+    auto page=example("idle");page.settings_page=category;
+    page.mapping_open=category==SettingsPage::Controls&&diagnostics==DiagnosticsPage::Gaze;page.diagnostics_page=diagnostics;
     require(settings_rows(category,diagnostics).size()<=(category==SettingsPage::Devices?5u:4u));
     for(int i=0;i<static_cast<int>(buttons.size());++i){
       if(!visible(page,i))continue;
@@ -178,6 +180,9 @@ void self_test() {
   devices.input_preferences.sync_raw_battery=true;require(enabled(devices,12)&&!enabled(devices,13));
   devices.input_preferences.editable=false;for(int i=8;i<14;++i)require(!enabled(devices,i));
   require(visible(devices,14)&&!enabled(devices,14)&&!enabled(devices,15)&&!visible(devices,33));
+  const auto live_devices=parse_status(R"({"ok":true,"configured":true,"state":"streaming","devices":{"frequency_mhz":6115,"left_battery_percent":0,"left_battery_charging":true,"right_battery_percent":101}})");
+  require(live_devices.band=="6 GHz"&&live_devices.controller_percent[0]==0&&live_devices.controller_charging[0]&&live_devices.controller_percent[1]==-1);
+  require(merge_status(configured,live_devices).controller_percent[0]==-1);
   auto battery_status=configured;battery_status.raw_battery_percent=92;
   require(!(battery_status==configured)&&merge_status(pending,battery_status).raw_battery_percent==92);
   const auto raw_preference=parse_status(R"({"ok":true,"state":"idle","configured":true,"input_preferences":{"editable":true,"vr_controllers_enabled":true,"sync_raw_battery":true}})");
@@ -187,6 +192,10 @@ void self_test() {
   require(settings_rows(local.settings_page).size()==3&&settings_rows(local.settings_page)[2].id==4);
   auto controls=activate("",local,40);
   require(controls.settings_page==SettingsPage::Controls&&enabled(controls,8)&&!enabled(controls,9));
+  auto bindings=activate("",controls,mapping_toggle);
+  require(bindings.mapping_open&&!visible(bindings,8)&&enabled(bindings,mapping_first)&&!enabled(bindings,mapping_reset));
+  bindings.input_preferences.desktop_buttons=0;
+  require(enabled(bindings,mapping_reset)&&!activate("",bindings,mapping_toggle).mapping_open);
   require(enabled(controls,15)&&input_preference_payload(20,1).find("hud_shortcut")!=std::string::npos);
   auto diagnostics=activate("",local,35);
   require(!enabled(diagnostics,8)&&enabled(diagnostics,9)&&visible(diagnostics,12)&&enabled(diagnostics,13));
