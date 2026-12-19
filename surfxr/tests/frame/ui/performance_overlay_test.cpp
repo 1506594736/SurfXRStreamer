@@ -114,6 +114,11 @@ int main(int argc,char** argv){
     check(!surfxr::GazeHud::live_point(gaze,0,7'101'000'000,point)); // Expired, never retain an old dot.
     check(!surfxr::GazeHud::live_point(gaze,0,6'999'000'000,point)); // Future sample.
     gaze.current_epoch=3;check(!surfxr::GazeHud::live_point(gaze,0,7'008'000'000,point));gaze.current_epoch=2;
+    const auto sample=surfxr::PcPerformance::parse("frame_perf_v1 4000 800 3900 4600 90 2688 2880 200 0",100);
+    check(sample&&sample->network_us==4600&&sample->fresh(100)&&!sample->fresh(99)&&!sample->fresh(2500000100ULL));
+    for(const char* bad:{"frame_perf_v1 1 2","frame_perf_v1 1 2 3 4 90 100 200 20 0 junk",
+                         "frame_perf_v1 1 2 3 4 90 100 200 20 2","frame_perf_v1 1 2 3 4 90 0 200 20 0"})
+        check(!surfxr::PcPerformance::parse(bad,100));
     const auto frame=surfxr::PerformanceHud::raster(stats,7'008'000'000,11,rates,gaze);
     check(frame.generation==11&&frame.width==720&&frame.height==559&&frame.rgba.size()==720*559*4);
     check(frame.rgba[3]==0&&frame.rgba[(558*720+719)*4+3]==0);
@@ -131,7 +136,8 @@ int main(int argc,char** argv){
     if(argc==3&&(std::string(argv[1])=="--preview-rgba"||std::string(argv[1])=="--preview-surfxr-rgba")){
         surfxr::SurfxrPerformance::Snapshot surfxr_values;surfxr_values.available=surfxr_values.fps_valid=true;
         surfxr_values.total_ms=43.8;surfxr_values.upstream_ms=28.1;surfxr_values.decode_ms=7.3;surfxr_values.after_decode_ms=8.4;surfxr_values.fps=119.5;
-        const auto preview=std::string(argv[1])=="--preview-rgba"?frame:surfxr::PerformanceHud::raster(stats,7'008'000'000,11,rates,gaze,surfxr_values);
+        surfxr::RemoteSettingsSnapshot state;state.performance=*sample;state.performance.received_ns=7000000000ULL;state.capabilities.active_codec=2;
+        const auto preview=std::string(argv[1])=="--preview-rgba"?frame:surfxr::PerformanceHud::raster(stats,7'008'000'000,11,rates,gaze,surfxr_values,state);
         std::ofstream output(argv[2],std::ios::binary);
         output.write(reinterpret_cast<const char*>(preview.rgba.data()),preview.rgba.size());
         check(bool(output));

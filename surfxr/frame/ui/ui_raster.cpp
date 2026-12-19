@@ -243,10 +243,10 @@ void VrUiModel::raster_settings(std::uint8_t* pixels,unsigned w,unsigned h,unsig
             label=="+"||label=="-"?7:5,bright?base:off?white:!enabled?faint:stop?Rgba{255,187,175,255}:white);
     };
     const unsigned title_scale=std::clamp(w/320,1u,6u),label_scale=std::clamp(w/480,1u,4u),value_scale=std::clamp(w/670,1u,3u);
-    text(.025f,.045f,"SurfXR",title_scale,mint);
+    (void)title_scale;
     for(unsigned i=0;i<tab_names.size();++i){
         const bool selected=settings_page_==static_cast<UiSettingsPage>(i);
-        button(tab_x+tab_step*i,.025f,tab_width,.10f,tab_names[i],true,selected);
+        button(page_x(i),.025f,tab_width,.10f,tab_names[i],true,selected);
     }
     button(.70f,.025f,.275f,.10f,"CLOSE SETTINGS",true);
     if(settings_page_==UiSettingsPage::Image){
@@ -265,7 +265,7 @@ void VrUiModel::raster_settings(std::uint8_t* pixels,unsigned w,unsigned h,unsig
             button(row.x+row.width*plus_x,row.y+choice_pad,row.width*choice_width,row.height-2*choice_pad,"ON",value<1,value!=0);
         }
     }else{
-    text(.025f,.141f,settings_page_==UiSettingsPage::Stream?"DESKTOP":settings_page_==UiSettingsPage::Devices?"INPUT & MICROPHONE":diagnostics_page_==UiDiagnosticsPage::Overlays?"DIAGNOSTIC OVERLAYS":"MINI HUD",label_scale,{137,204,229,255});
+    text(.025f,.141f,settings_page_==UiSettingsPage::Controls?"Controls":settings_page_==UiSettingsPage::Stream?"DESKTOP":settings_page_==UiSettingsPage::Devices?"INPUT & MICROPHONE":diagnostics_page_==UiDiagnosticsPage::Overlays?"DIAGNOSTIC OVERLAYS":"MINI HUD",label_scale,{137,204,229,255});
     text(.515f,.141f,settings_page_==UiSettingsPage::Stream?"SteamVR":settings_page_==UiSettingsPage::Devices?"DEVICE SYNC":"",label_scale,{137,204,229,255});
     body=true;
     for(const auto& row:settings_rows()){
@@ -292,7 +292,7 @@ void VrUiModel::raster_settings(std::uint8_t* pixels,unsigned w,unsigned h,unsig
             text(row.x+.012f,row.y+.069f,dimensions,value_scale,color,label_width);
         }else if(row.id==SettingId::VrFramerate)text(row.x+.012f,row.y+.069f,remote_settings_.capabilities.surfxr_video_controls?"SAVED / RESTART STEAMVR MANUALLY":"NEW HZ MAY REQUIRE STEAMVR RESTART",value_scale,color,label_width);
         else if(row.id==SettingId::DesktopPointerPriority)text(row.x+.012f,row.y+.069f,"WHEN BOTH POINTERS MOVE",value_scale,color,label_width);
-        else if(bitrate)text(row.x+.012f,row.y+.069f,"STREAMING BITRATE LIMIT",value_scale,color,label_width);
+        else if(bitrate)text(row.x+.012f,row.y+.069f,"Bitrate applies live",value_scale,color,label_width);
         else text(row.x+.012f,row.y+.069f,value.pending?"WAITING FOR PC CONFIRMATION":(value.actual?"CONFIRMED BY PC":"WAITING FOR PC STATUS"),value_scale,color,label_width);
         const bool pointer=row.id==SettingId::DesktopPointerPriority;
         const bool toggle=pointer||row.id==SettingId::MicrophoneEnabled||row.id==SettingId::FoveatedStreaming;
@@ -300,7 +300,18 @@ void VrUiModel::raster_settings(std::uint8_t* pixels,unsigned w,unsigned h,unsig
         button(row.x+row.width*plus_x,row.y+choice_pad,row.width*choice_width,row.height-2*choice_pad,pointer?"PC MOUSE":toggle?"ON":"+",enabled&&value.requested<choices.back(),toggle&&value.requested!=0);
     }
     const auto& c=remote_settings_.capabilities;
+    if(settings_page_==UiSettingsPage::Controls){
+        text(.025f,.54f,"Trigger / A = left click     B = right click",label_scale,white,.90f);
+        text(.025f,.62f,"Grip + stick = distance / size",label_scale,quiet,.90f);
+        text(.025f,.70f,"View twice = Desktop / SteamVR",label_scale,quiet,.90f);
+    }
     if(settings_page_==UiSettingsPage::Stream){
+    const auto tier=int(remote_settings_.at(SettingId::VrGraphicsQuality).requested);
+    if(const auto* p=surfxr_vr_quality_profile(tier)){
+        const auto fps=remote_settings_.at(SettingId::VrFramerate).requested;
+        const auto note=i18n::translate(gpu_guide(*p,fps))+"  /  "+i18n::translate("Restart SteamVR");
+        text(.025f,.722f,note,value_scale,mint,.44f);
+    }
     box(monitors_x,monitors_y,monitors_width,controllers_height,panel);
     text(monitors_x+.012f,monitors_y+.015f,"PC DISPLAYS",label_scale,{228,238,248,255});
     const auto monitor_count=c.desktop_monitor_count?std::to_string(c.desktop_monitor_count):"--";
@@ -348,7 +359,7 @@ void VrUiModel::raster_settings(std::uint8_t* pixels,unsigned w,unsigned h,unsig
     const auto status=c.vr_status==VrMenuStatus::Idle?(c.vr_active?"VR: STREAMING":(c.vr_ready?"VR: READY":"VR: NOT READY")):vr_menu_status_text(c.vr_status);
     text(.025f,.945f,status,value_scale,c.vr_status==VrMenuStatus::Idle?mint:Rgba{255,203,115,255},.265f);
     const char* note=settings_page_==UiSettingsPage::Stream?"QUALITY / FPS CHANGES MAY REQUIRE A STEAMVR RESTART.":
-      settings_page_==UiSettingsPage::Image?"IMAGE EFFECTS APPLY ON THIS FRAME.":
+      settings_page_==UiSettingsPage::Controls?"Local controls apply immediately":settings_page_==UiSettingsPage::Image?"IMAGE EFFECTS APPLY ON THIS FRAME.":
       settings_page_==UiSettingsPage::Devices?"LOCAL MENUS REMAIN AVAILABLE WHEN PC CONTROLLERS ARE OFF.":"OPTIONAL OVERLAYS FOR TROUBLESHOOTING.";
     text(.30f,.945f,note,value_scale,{165,194,216,255},.43f);
     button(.755f,.925f,.22f,.065f,"RESET ALL LAYOUT",true);

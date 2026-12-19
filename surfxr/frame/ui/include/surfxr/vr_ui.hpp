@@ -9,7 +9,7 @@
 #include <vector>
 
 namespace surfxr {
-enum class UiSettingsPage { Stream, Image, Devices, Diagnostics };
+enum class UiSettingsPage { Stream, Image, Devices, Diagnostics, Controls };
 enum class UiDiagnosticsPage { Overlays, Content, Layout, Gaze };
 inline constexpr float kUiMinPanelWidthM=.35f;
 inline constexpr float kUiMaxPanelWidthM=8.f;
@@ -51,8 +51,8 @@ enum class UiKey {
 struct UiEvent {
     UiEventType type=UiEventType::PointerMove;
     std::uint32_t source_id=0,panel_id=0;
-    float u=0,v=0,scroll_y=0; // u/v mapped through crop; scroll_y is wheel ticks, 120 per detent
-    unsigned button=0; // 0 = left, 1 = right
+    float u=0,v=0,scroll_y=0,scroll_x=0; // u/v mapped through crop; scroll_y is wheel ticks, 120 per detent
+    unsigned button=0; // 0 = left, 1 = right, 2 = middle
     bool pressed=false;
     UiKey key=UiKey::None;
     std::string text; // printable ASCII; text events are complete insertions
@@ -79,7 +79,7 @@ struct UiHand {
     UiPose attachment;bool attachment_valid=false; // physical grip, aim fallback for older callers
     float stick_x=0,stick_y=0;
     float trigger=-1; // >=0: analog trigger with model hysteresis, ORed with select
-    bool right_click=false;
+    bool right_click=false,middle_click=false;
     float squeeze=-1; // >=0: analog grip with hysteresis; <0: legacy grip bool
 };
 enum class UiHitRegion {Video,Keyboard,TopControls,BottomControls,Candidate};
@@ -163,7 +163,7 @@ public:
     void raster_controls(std::uint32_t panel_id,bool top,std::uint8_t* rgba,unsigned width,unsigned height,unsigned stride) const;
 private:
     unsigned candidate_width_=0,candidate_height_=0;std::uint64_t candidate_token_=0;
-    struct HandState {bool active=false,select=false,grip=false,menu=false,armed=false,right_click=false,trigger_down=false,drag_by_grip=false;int drag=-1,adjust=-1;UiPose relative,last_drag_aim;UiPanel adjust_plane;float adjust_u=0,initial_width=0,initial_curve=0,menu_seconds=0,scroll_remainder=0;std::uint32_t scroll_panel=UINT32_MAX;};
+    struct HandState {bool active=false,select=false,grip=false,menu=false,armed=false,right_click=false,middle_click=false,trigger_down=false,drag_by_grip=false;int drag=-1,adjust=-1;UiPose relative,last_drag_aim;UiPanel adjust_plane;float adjust_u=0,initial_width=0,initial_curve=0,menu_seconds=0,scroll_remainder=0;std::uint32_t scroll_panel=UINT32_MAX;};
     std::vector<UiPanel> panels_;
     UiPanel keyboard_;
     unsigned keyboard_binding_=0;

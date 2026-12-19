@@ -1,4 +1,5 @@
 #include "surfxr/surfxr.hpp"
+#include "surfxr/surfxr_settings.hpp"
 #include "surfxr/haptics.hpp"
 #include "upload.hpp"
 #include "priority.hpp"
@@ -63,7 +64,7 @@ SessionResult attempt(const SessionOptions& options,const SessionCallbacks& call
         connection.modern=v21;
         const bool gaze_requested=v21&&options.eye_gaze_available&&options.initial_foveated_streaming;
         const bool pose_requested=v21&&options.pose_time_available&&bool(callbacks.sample_tracking)&&bool(callbacks.timestamped_tracking);
-        const auto caps=capabilities(options.host,options.surfxr_view_width,options.surfxr_view_height,rates,options.surfxr_version,v21,!options.surfxr_allow_deprecated_tcp,gaze_requested,v21,hostname.data(),false,false,pose_requested);
+        const auto caps=capabilities(options.host,options.surfxr_view_width,options.surfxr_view_height,rates,options.surfxr_version,v21,!options.surfxr_allow_deprecated_tcp,gaze_requested,v21,hostname.data(),false,false,pose_requested,false,bool(options.surfxr_settings));
         stage="surfxr_wait_server";
         if(client_connect){
             if(!totals.startup){
@@ -85,6 +86,7 @@ SessionResult attempt(const SessionOptions& options,const SessionCallbacks& call
         if(!options.surfxr_unified)connection.send_control(caps);
         stage="surfxr_handshake";Framer control_framer(2*1024*1024,v21);
         auto config=stream_config(receive_control(connection.control_socket,control_framer,Clock::now()+std::chrono::seconds(10),connection.cancelled),options.surfxr_version,options.surfxr_allow_deprecated_tcp);
+        if(options.surfxr_settings)options.surfxr_settings->performance({});
         require(!config.desktop,"surfxr_desktop_requires_explicit_mode");
         validate_pose_clock(config,pose_requested);
         if(config.pose_time)pose_clock=std::make_shared<PoseClock>();
@@ -143,6 +145,10 @@ SessionResult attempt(const SessionOptions& options,const SessionCallbacks& call
             if(packet.type==6&&pose_clock){pose_clock->observe(packet.config,now_ns());return;}
             if(packet.type==2)throw Restarting{};
             if(config.session_lifecycle&&packet.type==5&&packet.reserved=="frame_session_stopped")throw ServerStopped{};
+            if(v21&&packet.type==5&&options.surfxr_settings){
+                if(const auto sample=PcPerformance::parse(packet.reserved,now_ns()))
+                    options.surfxr_settings->performance(*sample);
+            }
             if(packet.type!=1)return;
             if(configured&&codec==packet.codec&&decoder_config==packet.config)return;
             decoder_config=packet.config;codec=packet.codec;configured=true;corrupted=true;decoder_backpressure=false;

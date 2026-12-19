@@ -13,6 +13,7 @@ public:
     explicit SettingsSync(RemoteSettings& settings,std::function<void()> saved={}):settings_(settings),saved_(std::move(saved)){
         std::random_device random;token_=(std::uint64_t(random())<<32)|random();if(!token_)token_=1;
     }
+    void performance(PcPerformance sample){settings_.performance(sample);}
     bool request(SettingChange change){
         std::lock_guard<std::mutex> lock(mutex_);
         if(!ready_||queue_.size()>=16||!setting_request_allowed(change,settings_.snapshot()))return false;

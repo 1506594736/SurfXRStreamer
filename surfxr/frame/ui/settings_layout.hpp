@@ -12,12 +12,18 @@ inline bool choice_hit(float x,float y,float height){
   return y>=choice_pad&&y<height-choice_pad&&
          ((x>=minus_x&&x<minus_x+choice_width)||(x>=plus_x&&x<plus_x+choice_width));
 }
-inline constexpr float tab_x=.20f,tab_step=.125f,tab_width=.115f;
-inline constexpr std::array<const char*,4> tab_names{"STREAM","IMAGE","DEVICES","DIAGNOSTICS"};
+inline constexpr float tab_x=.20f,tab_step=.125f,tab_width=.115f,controls_x=.025f;
+inline constexpr std::array<const char*,5> tab_names{"STREAM","IMAGE","DEVICES","DIAGNOSTICS","Controls"};
 inline constexpr float diagnostics_tab_y=.68f,diagnostics_tab_step=.245f,diagnostics_tab_width=.225f,diagnostics_tab_height=.085f;
 inline constexpr std::array<const char*,4> diagnostics_tab_names{"OVERLAYS","HUD CONTENT","HUD LAYOUT","HUD GAZE"};
+inline constexpr float page_x(unsigned i){return i==4?controls_x:tab_x+tab_step*i;}
 struct PreferenceRow { UiSettingsPage page;InputPreferenceId id;float x,y;const char* label;const char* note;UiDiagnosticsPage diagnostics=UiDiagnosticsPage::Overlays; };
-inline constexpr std::array<PreferenceRow,17> preference_rows{{
+inline constexpr std::array<PreferenceRow,22> preference_rows{{
+  {UiSettingsPage::Controls,InputPreferenceId::PointerStabilization,.025f,.20f,"Pointer stabilization","Smooth small movements"},
+  {UiSettingsPage::Controls,InputPreferenceId::HorizontalScroll,.515f,.20f,"Horizontal scroll","Tilt stick left or right"},
+  {UiSettingsPage::Controls,InputPreferenceId::StickMiddle,.025f,.35f,"Stick middle click","Off uses right click"},
+  {UiSettingsPage::Controls,InputPreferenceId::HudShortcut,.515f,.35f,"HUD shortcut","Press both sticks in VR"},
+  {UiSettingsPage::Diagnostics,InputPreferenceId::HudDetails,.515f,.35f,"Frame details","Show timing percentiles",UiDiagnosticsPage::Layout},
   {UiSettingsPage::Devices,InputPreferenceId::VrControllersEnabled,.025f,.20f,"VR CONTROLLERS","FORWARD CONTROLLER INPUT TO PC"},
   {UiSettingsPage::Devices,InputPreferenceId::BoundarySyncEnabled,.515f,.20f,"SAFETY BOUNDARY","SYNC FRAME BOUNDARY TO PC"},
   {UiSettingsPage::Devices,InputPreferenceId::ClipboardSync,.515f,.65f,"SYNC CLIPBOARD TEXT","DESKTOP ONLY / ALSO ENABLE ON PC"},

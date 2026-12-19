@@ -236,7 +236,10 @@ pub(super) fn connection_pipeline(
 
     let statistics_thread = statistics::spawn(Arc::clone(&ctx), client_hostname.clone(), statics_receiver);
 
+    let hud_enabled = serde_json::from_str::<serde_json::Value>(&streaming_caps.ext_str)
+        .ok().is_some_and(|v| v["frame_perf_hud"].as_u64() == Some(1));
     let real_time_update_thread = thread::spawn({
+        let hud_context = Arc::clone(&ctx);
         let control_sender = Arc::clone(&control_sender);
         let client_hostname = client_hostname.clone();
         move || {
@@ -259,6 +262,22 @@ pub(super) fn connection_pipeline(
                         .ok();
                 }
 
+                if hud_enabled {
+                    let sample = hud_context.statistics_manager.read().as_ref()
+                        .and_then(|stats| stats.hud_timings());
+                    let [game, compose, encode, network] = sample.unwrap_or([0; 4]);
+                    let (adaptive, limit) = match &SESSION_MANAGER.read().settings().video.bitrate.mode {
+                        surfxr_session::BitrateMode::ConstantMbps(mbps) => (0, *mbps),
+                        surfxr_session::BitrateMode::Adaptive { max_throughput_mbps, .. } =>
+                            (1, match max_throughput_mbps { Switch::Enabled(n) => *n, _ => 0 }),
+                    };
+                    let (w, h) = (emulated_headset_view_resolution.x, emulated_headset_view_resolution.y);
+                    let hz = fps.round() as u32;
+                    let message = format!("frame_perf_v1 {game} {compose} {encode} {network} {hz} {w} {h} {limit} {adaptive}");
+                    if let Some(mut sender) = control_sender.try_lock() {
+                        sender.send(&ServerControlPacket::Reserved(message)).ok();
+                    }
+                }
                 thread::sleep(REAL_TIME_UPDATE_INTERVAL);
             }
         }

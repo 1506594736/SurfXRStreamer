@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <mutex>
 #include <optional>
+#include <charconv>
+#include <string_view>
 #include <vector>
 
 namespace surfxr {
@@ -31,6 +33,13 @@ struct VrQualityProfile {
 };
 const std::array<VrQualityProfile,9>& surfxr_vr_quality_profiles() noexcept;
 const VrQualityProfile* surfxr_vr_quality_profile(int quality) noexcept;
+// Relative pixel load, not an unverified model-specific benchmark.
+inline const char* gpu_guide(const VrQualityProfile& tier,double fps){
+    const double pixels=tier.render_width*double(tier.render_height)*fps;
+    if(pixels<=420e6)return "Midrange GPU";
+    if(pixels<=740e6)return "High-end GPU";
+    return "Top GPU / lower FPS";
+}
 // -2 means that even Potato does not fit. Throughput is not implied by size.
 int surfxr_max_vr_quality(unsigned encoded_width,unsigned encoded_height,
                          std::uint64_t encoded_pixels,unsigned render_width,unsigned render_height,
@@ -63,7 +72,35 @@ struct RemoteSettingsCapabilities {
     unsigned vr_stream_framerate=0; // Current VR media config; zero until negotiated.
     int max_vr_quality=7; // Caller narrows this with actual decoder/XR size limits.
 };
+// Optional v21 control message. The sample uses PC durations only, and the
+// local arrival clock for expiry. No PC/Frame clock subtraction is involved.
+struct PcPerformance {
+    std::uint64_t received_ns=0;
+    unsigned game_us=0,compose_us=0,encode_us=0,network_us=0,hz=0,width=0,height=0,limit=0,adaptive=0;
+    bool fresh(std::uint64_t now) const noexcept {
+        return received_ns&&now>=received_ns&&now-received_ns<2'500'000'000ULL;
+    }
+    static std::optional<PcPerformance> parse(std::string_view text,std::uint64_t now){
+        constexpr std::string_view prefix="frame_perf_v1 ";
+        if(text.size()>128||text.substr(0,prefix.size())!=prefix)return {};
+        text.remove_prefix(prefix.size());
+        PcPerformance s;s.received_ns=now;
+        for(auto* field:{&s.game_us,&s.compose_us,&s.encode_us,&s.network_us,&s.hz,&s.width,&s.height,&s.limit,&s.adaptive}){
+            const auto end=text.data()+text.size();
+            const auto r=std::from_chars(text.data(),end,*field);
+            if(r.ec!=std::errc{}||*field>10'000'000)return {};
+            if(field==&s.adaptive){if(r.ptr!=end)return {};}
+            else {
+                if(r.ptr==end||*r.ptr!=' ')return {};
+                text.remove_prefix(static_cast<size_t>(r.ptr-text.data())+1);
+            }
+        }
+        if(!s.hz||s.hz>1000||!s.width||!s.height||s.width>16384||s.height>16384||s.limit>1000||s.adaptive>1)return {};
+        return s;
+    }
+};
 struct RemoteSettingsSnapshot {
+    PcPerformance performance;
     std::array<SettingState,kRemoteSettingCount> values{};
     RemoteSettingsCapabilities capabilities;
     std::optional<VrObservedDimensions> vr_dimensions;
@@ -88,6 +125,9 @@ public:
     RemoteSettings();
     void set_capabilities(RemoteSettingsCapabilities capabilities);
     RemoteSettingsSnapshot snapshot() const;
+    void performance(PcPerformance sample){
+        std::lock_guard<std::mutex> lock(mutex_);state_.performance=sample;
+    }
     bool request(SettingChange change);
     void synchronize_surfxr(const std::array<double,3>& values,const std::array<bool,3>& pending);
     void synchronize_pointer(double value,bool pending,bool supported);

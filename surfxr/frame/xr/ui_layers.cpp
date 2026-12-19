@@ -12,7 +12,8 @@ bool XrDisplay::Impl::stage_performance() {
     gaze_hud_.base_width=stats_.vr_decoded_eye_width[0];gaze_hud_.base_height=stats_.vr_decoded_eye_height[0];
     gaze_hud_.focus_width=stats_.vr_focus_width;gaze_hud_.focus_height=stats_.vr_focus_height;
     gaze_hud_.center_x=stats_.vr_focus_center_x;gaze_hud_.center_y=stats_.vr_focus_center_y;
-    const auto f=PerformanceHud::raster(performance_,clock_ns(now),++performance_generation_,bandwidth_.summary(clock_ns(now)),gaze_hud_,surfxr_performance_.snapshot(clock_ns(now)));
+    const auto f=PerformanceHud::raster(performance_,clock_ns(now),++performance_generation_,bandwidth_.summary(clock_ns(now)),gaze_hud_,surfxr_performance_.snapshot(clock_ns(now)),
+        callbacks_.settings?callbacks_.settings():RemoteSettingsSnapshot{},mini_hud_preferences_.hud_details);
     stage(performance_surface_,f);
     ++stats_.performance_overlay_updates;return true;
 }

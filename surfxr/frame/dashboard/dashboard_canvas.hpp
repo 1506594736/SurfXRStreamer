@@ -32,23 +32,24 @@ inline PangoLayout* text_layout(cairo_t* cr,const std::string& value,double size
 struct Button { double x, y, w, h; const char* title; const char* subtitle; };
 constexpr int exit_button = 29;
 // These same rectangles drive rendering, ray hits and release validation.
-constexpr std::array<Button,40> buttons{{
+constexpr std::array<Button,43> buttons{{
   {36,94,594,158,"Desktop","Your displays in VR"},
   {650,94,594,158,"SteamVR","Enter PC VR"},
   {1052,273,192,62,"Disconnect",""},
   {58,452,125,54,"Auto",""},{191,452,117,54,"WiFi",""},{316,452,174,54,"6 GHz link",""},
   {58,533,57,69,"<",""},{433,533,57,69,">",""},
   {},{},{},{},{},{},{},{}, // Setting rows are positioned below.
-  {550,385,159,55,"Stream",""},{721,385,159,55,"Image",""},
+  {550,385,124,55,"Stream",""},{687,385,124,55,"Image",""},
   {},{},{},{},{},{},{},{}, // Reserved IDs.
   {270,726,220,64,"Find PCs",""},
   {265,381,225,54,"Remember PC: On",""},
   {58,726,196,64,"PC address",""},
   {1083,21,161,53,"Exit Dashboard",""},
   {},{886,21,178,53,"Language",""},{},{},
-  {892,385,159,55,"Devices",""},{1063,385,159,55,"Diagnostics",""},
+  {824,385,124,55,"Devices",""},{961,385,124,55,"Diagnostics",""},
   {550,741,159,49,"Overlays",""},{721,741,159,49,"HUD content",""},
-  {892,741,159,49,"HUD layout",""},{1063,741,159,49,"HUD gaze",""}
+  {892,741,159,49,"HUD layout",""},{1063,741,159,49,"HUD gaze",""},
+  {1098,385,124,55,"Controls",""},{},{}
 }};
 inline bool same_choice(const ConnectionChoice& a, const ConnectionChoice& b) {
   return a.host == b.host && a.local_address == b.local_address;
@@ -75,6 +76,7 @@ inline double next_value(const QualitySettings& q, size_t row, bool plus) {
 inline Button button_rect(int index){
   auto b=buttons.at(static_cast<size_t>(index));
   const int row=setting_row_index(index);
+  if(row==4)return {index==41?1118.:1006.,740.,104,56,index==41?"+":"-",""};
   if(row>=0)return {index%2?1118.:1006.,460.+row*70.,104,56,index%2?"+":"-",""};
   return b;
 }
@@ -107,7 +109,7 @@ inline bool enabled(const Status& s, int index) {
 }
 inline Status activate(const std::string& directory, const Status& status, int index) {
   if (!enabled(status, index)) return status;
-  if(is_page_button(index)){auto updated=status;updated.settings_page=index==16?SettingsPage::Stream:index==17?SettingsPage::Image:index==34?SettingsPage::Devices:SettingsPage::Diagnostics;return updated;}
+  if(is_page_button(index)){auto updated=status;updated.settings_page=index==40?SettingsPage::Controls:index==16?SettingsPage::Stream:index==17?SettingsPage::Image:index==34?SettingsPage::Devices:SettingsPage::Diagnostics;return updated;}
   if(is_diagnostics_button(index)){auto updated=status;updated.diagnostics_page=static_cast<DiagnosticsPage>(index-36);return updated;}
   if(index==31){const auto selected=i18n::language_selection();i18n::select_language(selected=="zh-CN"?"en":"zh-CN");return status;}
   if (index == exit_button) { stop_requested = 1; return status; }

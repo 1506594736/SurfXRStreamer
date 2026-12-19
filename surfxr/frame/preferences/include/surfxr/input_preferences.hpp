@@ -13,7 +13,8 @@ namespace surfxr {
 enum class InputPreferenceId : std::uint8_t {
     VrControllersEnabled=0,PerformanceOverlay=1,GazeDebugOverlay=2,BoundarySyncEnabled=3,SyncRawBattery=4,
     MiniHudEnabled=5,MiniHudFps=6,MiniHudLatency=7,MiniHudFrameTime=8,MiniHudDecode=9,
-    MiniHudGazeOnly=10,MiniHudGazeMarker=11,MiniHudX=12,MiniHudY=13,MiniHudScale=14,TransitionHudEnabled=15,ClipboardSync=16
+    MiniHudGazeOnly=10,MiniHudGazeMarker=11,MiniHudX=12,MiniHudY=13,MiniHudScale=14,TransitionHudEnabled=15,ClipboardSync=16,
+    PointerStabilization=17,HorizontalScroll=18,StickMiddle=19,HudShortcut=20,HudDetails=21
 };
 struct InputPreferenceChange {InputPreferenceId id=InputPreferenceId::VrControllersEnabled;int value=1;};
 // Ordered, unique set-1 scan codes; zero terminates a chord (at most eight keys).
@@ -25,18 +26,20 @@ struct InputPreferences {
     bool vr_controllers_enabled=true,performance_overlay=false,gaze_debug_overlay=false,boundary_sync_enabled=true,sync_raw_battery=false;
     bool mini_hud_enabled=false,mini_hud_fps=true,mini_hud_latency=true,mini_hud_frame_time=false,mini_hud_decode=false;
     bool mini_hud_gaze_only=false,mini_hud_gaze_marker=true,transition_hud_enabled=true,clipboard_sync=false;
+    bool pointer_stabilization=true,horizontal_scroll=true,stick_middle=true,hud_shortcut=false,hud_details=false;
     // Percentages across the view: X left to right, Y top to bottom; scale is relative size.
     int mini_hud_x=80,mini_hud_y=20,mini_hud_scale=100;
     std::vector<KeyboardShortcut> input_shortcuts=kDefaultInputShortcuts;
 };
 struct InputPreferenceSpec {const char* name;int minimum,maximum;bool boolean;};
-inline constexpr std::array<InputPreferenceSpec,17> kInputPreferenceSpecs{{
+inline constexpr std::array<InputPreferenceSpec,22> kInputPreferenceSpecs{{
     {"vr_controllers_enabled",0,1,true},{"performance_overlay",0,1,true},{"gaze_debug_overlay",0,1,true},
     {"boundary_sync_enabled",0,1,true},{"sync_raw_battery",0,1,true},
     {"mini_hud_enabled",0,1,true},{"mini_hud_fps",0,1,true},{"mini_hud_latency",0,1,true},
     {"mini_hud_frame_time",0,1,true},{"mini_hud_decode",0,1,true},{"mini_hud_gaze_only",0,1,true},
     {"mini_hud_gaze_marker",0,1,true},{"mini_hud_x",0,100,false},{"mini_hud_y",0,100,false},{"mini_hud_scale",50,200,false},
-    {"transition_hud_enabled",0,1,true},{"clipboard_sync",0,1,true}
+    {"transition_hud_enabled",0,1,true},{"clipboard_sync",0,1,true},
+    {"pointer_stabilization",0,1,true},{"horizontal_scroll",0,1,true},{"stick_middle",0,1,true},{"hud_shortcut",0,1,true},{"hud_details",0,1,true}
 }};
 inline constexpr std::size_t kInputPreferenceCount=kInputPreferenceSpecs.size();
 inline constexpr const InputPreferenceSpec* input_preference_spec(InputPreferenceId id) noexcept {

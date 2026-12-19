@@ -6,24 +6,29 @@ enum class SettingFamily { Stream, Image, Input };
 struct SettingRow { const char* label; SettingFamily family; unsigned id; const char* note; };
 inline const std::vector<SettingRow>& settings_rows(SettingsPage page,DiagnosticsPage diagnostics=DiagnosticsPage::Overlays) {
   using F=SettingFamily;
-  static const std::array<std::vector<SettingRow>,4> rows{{
+  static const std::array<std::vector<SettingRow>,5> rows{{
     {{"Quality",F::Stream,0,"Render resolution"},{"Frame rate",F::Stream,1,"Frames per second"},
-      {"Bitrate limit",F::Stream,2,"Video bandwidth"},{"Dynamic Foveated Streaming",F::Stream,3,"Applies on next connection"}},
+      {"Bitrate limit",F::Stream,2,"Bitrate applies live"},{"Dynamic Foveated Streaming",F::Stream,3,"Applies on next connection"}},
     {{"Desktop filter",F::Image,0,"Reduce shimmer on distant text"},
       {"Spatial upscaling",F::Image,1,"Enlarge the VR image"},{"Timewarp",F::Image,4,"Correct rotation between frames"}},
     {{"VR controllers",F::Input,0,"Forward controller input to PC"},
       {"Safety boundary",F::Input,3,"Sync Frame boundary to PC"},{"Battery source",F::Input,4,"Battery level reported to PC"},
-      {"Cursor priority",F::Stream,5,"When mouse and controller both move"}},
+      {"Cursor priority",F::Stream,5,"When mouse and controller both move"},
+      {"Sync clipboard text",F::Input,16,"Desktop only / also enable on PC"}},
     {{"Performance HUD",F::Input,1,"Show frame timing in VR"},
       {"Gaze debug",F::Input,2,"Show the gaze center in each eye"},
       {"Mini HUD",F::Input,5,"Compact FPS and latency display"},
       {"Switching HUD",F::Input,15,"Small notice while desktop / VR switches"}},
+    {{"Pointer stabilization",F::Input,17,"Smooth small movements"},
+     {"Horizontal scroll",F::Input,18,"Tilt stick left or right"},
+     {"Stick middle click",F::Input,19,"Off uses right click"},
+     {"HUD shortcut",F::Input,20,"Press both sticks in VR"}},
   }};
   static const std::array<std::vector<SettingRow>,3> hud_rows{{
     {{"Frame rate",F::Input,6,"New video frames presented per second"},{"Latency",F::Input,7,"Tracking upload to XR submit (estimate)"},
       {"Frame time",F::Input,8,"Average new-video frame interval"},{"Decode time",F::Input,9,"Receive to decoder output"}},
     {{"Horizontal",F::Input,12,"0% left / 100% right"},{"Vertical",F::Input,13,"0% top / 100% bottom"},
-      {"Size",F::Input,14,"50% small / 200% large"}},
+      {"Size",F::Input,14,"50% small / 200% large"},{"Frame details",F::Input,21,"Show timing percentiles"}},
     {{"Gaze to show",F::Input,10,"Look at the HUD area to reveal it"},
       {"Target marker",F::Input,11,"Mark the area while HUD is hidden"}},
   }};
@@ -49,9 +54,9 @@ inline bool row_loaded(const Status& s,const SettingRow& row){
 inline double row_value(const Status& s,const SettingRow& row){
   return row.family==SettingFamily::Input?input_value(s,row.id):(row.family==SettingFamily::Image?s.image_quality:s.quality).values[row.id];
 }
-inline int setting_row_index(int button){return button>=8&&button<16?(button-8)/2:-1;}
-inline int page_button(SettingsPage page){return page==SettingsPage::Stream?16:page==SettingsPage::Image?17:page==SettingsPage::Devices?34:35;}
-inline bool is_page_button(int button){return button==16||button==17||button==34||button==35;}
+inline int setting_row_index(int button){return button==41||button==42?4:button>=8&&button<16?(button-8)/2:-1;}
+inline int page_button(SettingsPage page){return page==SettingsPage::Controls?40:page==SettingsPage::Stream?16:page==SettingsPage::Image?17:page==SettingsPage::Devices?34:35;}
+inline bool is_page_button(int button){return button==40||button==16||button==17||button==34||button==35;}
 inline bool is_diagnostics_button(int button){return button>=36&&button<=39;}
 inline const char* choice_label(const SettingRow& row,bool plus){
   if(row.family==SettingFamily::Stream&&row.id==5)return plus?"PC mouse":"VR hand";

@@ -3,7 +3,6 @@
 #include "boundary_sampling.hpp"
 #include "refresh_rate.hpp"
 #include "controller_tracking.hpp"
-
 namespace surfxr {
 void XrDisplay::Impl::refresh_stage_bounds(){
     stage_bounds_valid_=false;stage_bounds_={};if(!stage_space_)return;
@@ -12,7 +11,6 @@ void XrDisplay::Impl::refresh_stage_bounds(){
     stage_bounds_valid_=result==XR_SUCCESS&&std::isfinite(stage_bounds_.width)&&std::isfinite(stage_bounds_.height)&&stage_bounds_.width>0&&stage_bounds_.height>0;
     if(!stage_bounds_valid_)stage_bounds_={};
 }
-
 TrackingPose XrDisplay::Impl::locate_tracking(XrSpace tracked,XrTime time,bool& target_valid){
     TrackingPose result;if(!stage_space_||!target_valid)return result;
     auto velocity=xr_info<XrSpaceVelocity>(XR_TYPE_SPACE_VELOCITY);
@@ -30,7 +28,6 @@ TrackingPose XrDisplay::Impl::locate_tracking(XrSpace tracked,XrTime time,bool& 
         const auto v=velocity.angularVelocity;result.angular_velocity={v.x,v.y,v.z};result.angular_velocity_valid=true;}
     return result;
 }
-
 TrackingProfile XrDisplay::Impl::tracking_profile(const std::string& name){
     if(name=="steam_frame")return TrackingProfile::SteamFrame;
     if(name=="oculus_touch")return TrackingProfile::OculusTouch;
@@ -38,7 +35,6 @@ TrackingProfile XrDisplay::Impl::tracking_profile(const std::string& name){
     if(name=="simple_controller")return TrackingProfile::Simple;
     return name=="none"?TrackingProfile::None:TrackingProfile::Other;
 }
-
 void XrDisplay::Impl::discover_performance_metrics() noexcept {
     if(!stats_.performance_metrics_extension_enabled)return;
     try{
@@ -63,14 +59,12 @@ void XrDisplay::Impl::discover_performance_metrics() noexcept {
         render_latency_path_=wanted;stats_.render_latency_supported=true;
     }catch(...){++stats_.render_latency_errors;render_latency_path_=XR_NULL_PATH;stats_.render_latency_supported=false;}
 }
-
 void XrDisplay::Impl::start_performance_metrics() noexcept {
     if(!stats_.render_latency_supported||!set_metrics_state_||stats_.render_latency_enabled)return;
     auto state=xr_info<XrPerformanceMetricsStateMETA>(XR_TYPE_PERFORMANCE_METRICS_STATE_META);state.enabled=XR_TRUE;
     if(set_metrics_state_(session_,&state)!=XR_SUCCESS){++stats_.render_latency_errors;return;}
     stats_.render_latency_enabled=true;next_metrics_query_={};
 }
-
 void XrDisplay::Impl::update_performance_metrics() noexcept {
     const auto now=Clock::now();
     if(stats_.render_latency_valid&&now-last_metrics_success_>std::chrono::seconds(1)){
@@ -98,13 +92,11 @@ void XrDisplay::Impl::update_performance_metrics() noexcept {
     stats_.render_latency_ms_mean+=(milliseconds-stats_.render_latency_ms_mean)/double(count);
     stats_.render_latency_ms_max=std::max(stats_.render_latency_ms_max,milliseconds);
 }
-
 void XrDisplay::Impl::observe_refresh_rate(float actual){
     if(!std::isfinite(actual)||actual<=0||actual>1000)return;
     stats_.current_refresh_hz=actual;
     if(stats_.refresh_rate_pending&&std::abs(actual-stats_.requested_refresh_hz)<.01f)stats_.refresh_rate_pending=false;
 }
-
 void XrDisplay::Impl::update_refresh_rate(const RemoteSettingsSnapshot* settings){
     const double desired=xr_detail::display_refresh_target(settings);
     if(settings&&settings->capabilities.vr_only){
@@ -151,7 +143,6 @@ void XrDisplay::Impl::update_refresh_rate(const RemoteSettingsSnapshot* settings
         if(callbacks_.refresh_rate_changed(stats_.current_refresh_hz))last_reported_refresh_=stats_.current_refresh_hz;
     }
 }
-
 void XrDisplay::Impl::input(XrTime local_display_time) {
     shortcut_timing_={};shortcut_timing_.presented_vr=vr_was_active_;
     const auto callback=[&](const UiEvent& e){dispatch(e);};
@@ -376,7 +367,12 @@ void XrDisplay::Impl::input(XrTime local_display_time) {
                 if(value.isActive){active_mask|=raw.bit;if(value.currentState)state_mask|=raw.bit;}};
             read(raw.click,tracked_hand.buttons_active,tracked_hand.buttons);read(raw.touch,tracked_hand.touches_active,tracked_hand.touches);
         }
-        if(!vr_mode||ui_.keyboard_panel().visible)apply_desktop_buttons(hands[i],tracked_hand,i);
+        if(!vr_mode||ui_.keyboard_panel().visible){
+            apply_desktop_buttons(hands[i],tracked_hand,i);
+            if(tracked_hand.buttons&tracked_hand.buttons_active&ButtonThumbstick){
+                if(mini_hud_preferences_.stick_middle)hands[i].middle_click=true;else hands[i].right_click=true;
+            }
+        }
         if(right.isActive)++stats_.right_click_action_active_frames[i];
         if(hands[i].right_click&&!previous_right_click_[i])++stats_.right_click_press_edges[i];
         previous_right_click_[i]=hands[i].right_click;
@@ -442,6 +438,7 @@ void XrDisplay::Impl::input(XrTime local_display_time) {
     shortcut_timing_.input_profile_left=static_cast<unsigned>(profiles[0]);shortcut_timing_.input_profile_right=static_cast<unsigned>(profiles[1]);
     shortcut_timing_.input_focused=tracking.focused;shortcut_timing_.shortcut_guard=shortcuts_.guarding();
     shortcut_timing_.shortcut_toggle=gesture.toggle_mode;shortcut_timing_.shortcut_reset_serial=shortcuts_.reset_serial();
+    hud_chord_.handle(tracking,vr_mode&&!ui_.keyboard_panel().visible&&!system_down,mini_hud_preferences_,callback);
     const bool startup_shown=startup_hud_presented_&&startup_hud_.visible()&&mini_hud_preferences_.transition_hud_enabled;
     if(startup_shown&&gesture.keyboard[1])startup_hud_.dismiss();
     for(unsigned i=0;i<2;++i){
@@ -493,5 +490,4 @@ void XrDisplay::Impl::input(XrTime local_display_time) {
             stage_epoch_begin_time_,stage_changes_.empty()?0:stage_changes_.front());
     stats_.panel_drag_updates=ui_.drag_updates();stats_.panel_scale_updates=ui_.scale_updates();
 }
-
 } // namespace surfxr

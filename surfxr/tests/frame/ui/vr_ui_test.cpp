@@ -108,6 +108,9 @@ int vr_ui_self_test(){
     {Fixture f;f.hands[0].grip=true;f.tick();f.hands[1].active=true;f.hands[1].aim=aim_at(f.model.panel_controls(0).top,.1f,.5f);f.tick();
         const auto width=f.model.panels()[0].width;f.hands[1].select=true;f.tick();f.hands[1].aim.position.x+=.3f;f.tick();
         require(near(f.model.panels()[0].width,width),"other_hand_cannot_resize_grabbed_panel");}++groups;
+    {Fixture f;f.hands[0].middle_click=true;f.tick();f.tick();require(std::count_if(f.events.begin(),f.events.end(),[](const auto& e){return e.type==UiEventType::PointerButton&&e.button==2;})==2,"one_middle_pair");}
+    {Fixture f;f.hands[0].stick_x=1;f.tick();require(std::any_of(f.events.begin(),f.events.end(),[](const auto& e){return e.type==UiEventType::Scroll&&e.scroll_x>0&&!e.scroll_y;}),"horizontal_only");}
+    {HudChord h;require(!h.update(true,false,false)&&h.update(true,true,true)&&!h.update(true,true,true)&&!h.update(false,true,true)&&!h.update(true,true,true),"single_hud_edge");}
     {Fixture f;f.hands[0].right_click=true;f.tick();f.tick();require(std::count_if(f.events.begin(),f.events.end(),[](const auto& e){return e.type==UiEventType::PointerButton&&e.button==1;})==2,"right_click_edge_pair");}++groups;
     {Fixture f;f.hands[1].active=true;f.hands[1].aim=aim_at(f.model.panels()[1],.5f,.5f);f.tick();f.hands[0].select=true;f.tick();f.events.clear();f.hands[1].stick_y=1;f.tick();require(std::none_of(f.events.begin(),f.events.end(),[](const auto& e){return e.source_id==8&&(e.type==UiEventType::PointerMove||e.type==UiEventType::Scroll);}),"other_hand_cannot_steal_capture");
         f.hands[0].aim=f.hands[1].aim;f.tick();require(std::none_of(f.events.begin(),f.events.end(),[](const auto& e){return e.source_id==8&&e.type==UiEventType::PointerButton;}),"capture_does_not_cross_sources");}++groups;

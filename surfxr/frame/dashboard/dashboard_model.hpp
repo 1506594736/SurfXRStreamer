@@ -185,7 +185,7 @@ struct InputPreferencesPanel : InputPreferences {
   std::string signature, message;
 };
 
-enum class SettingsPage { Stream, Image, Devices, Diagnostics };
+enum class SettingsPage { Stream, Image, Devices, Diagnostics, Controls };
 enum class DiagnosticsPage { Overlays, Content, Layout, Gaze };
 
 struct Status {

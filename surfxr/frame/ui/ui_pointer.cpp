@@ -31,7 +31,7 @@ UiEvent VrUiModel::desktop_pointer_event(const UiHit& hit) const {
 }
 UiHit VrUiModel::desktop_pointer_hit(std::size_t hand,const UiHand& in,UiHit hit,float delta){
     auto& state=desktop_pointers_[hand];
-    if(!hit.valid||hit.region!=UiHitRegion::Video||in.grip||hands_[hand].drag>=0){state={};return hit;}
+    if(!input_preferences_.pointer_stabilization||!hit.valid||hit.region!=UiHitRegion::Video||in.grip||hands_[hand].drag>=0){state={};return hit;}
     const auto& panel=panels_.at(hit.panel_id);
     const bool same=state.hover.valid&&state.hover.panel_id==hit.panel_id;
     // Never interpolate across screens, tracking gaps or deliberate large moves.
@@ -54,7 +54,7 @@ UiHit VrUiModel::desktop_pointer_hit(std::size_t hand,const UiHand& in,UiHit hit
             state.prepared={};state.quiet_seconds=0;expired=true;
         }
     }
-    const bool edge=(in.select&&!hands_[hand].select)||(in.right_click&&!hands_[hand].right_click);
+    const bool edge=(in.select&&!hands_[hand].select)||(in.right_click&&!hands_[hand].right_click)||(in.middle_click&&!hands_[hand].middle_click);
     if(state.prepared.valid)hit=state.prepared;
     else if(edge){
         // A settled, recently displayed target survives a small button squeeze.

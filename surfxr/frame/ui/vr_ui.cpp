@@ -252,7 +252,7 @@ void VrUiModel::activate_settings(float u,float v,const UiEventCallback& events)
     }
     if(in_rect(u,v,.70f,.025f,.275f,.10f)){show_settings(false,events);return;}
     if(in_rect(u,v,.755f,.925f,.22f,.065f)){request_reset(-1,events);return;}
-    for(unsigned i=0;i<tab_names.size();++i)if(in_rect(u,v,tab_x+tab_step*i,.025f,tab_width,.10f)){
+    for(unsigned i=0;i<tab_names.size();++i)if(in_rect(u,v,page_x(i),.025f,tab_width,.10f)){
         const auto page=static_cast<UiSettingsPage>(i);if(settings_page_!=page){settings_page_=page;settings_scroll_=0;++revision_;}return;
     }
     const auto enabled=menu_actions_enabled(remote_settings_.capabilities);
@@ -357,7 +357,7 @@ void VrUiModel::update(const std::array<UiHand,2>& raw,float delta,const UiEvent
         if(captured_hand<0)hit=hits_[i]=desktop_pointer_hit(i,in,hit,delta);
         else if(captured_hand!=static_cast<int>(i))desktop_pointers_[i]={};
         if(hit.valid&&(hit.region==UiHitRegion::BottomControls||hit.region==UiHitRegion::TopControls))wake(hit.panel_id);
-        if(!in.select&&!in.grip&&!in.right_click)h.armed=true;
+        if(!in.select&&!in.grip&&!in.right_click&&!in.middle_click)h.armed=true;
         // Held Menu buttons have no action, including when they are released.
         if(in.menu)h.menu_seconds=std::min(h.menu_seconds+delta,1.5f);
         else if(h.menu){if(h.menu_seconds<1.5f)toggle_keyboard(events);h.menu_seconds=0;}
@@ -438,12 +438,26 @@ void VrUiModel::update(const std::array<UiHand,2>& raw,float delta,const UiEvent
                 const bool free=button_hand_<0&&captured_hand<0;
                 if(free)emit(events,move);
                 if(pressed&&free){focus_source_=panel.source_id;focus_panel_=panel.panel_id;button_event_=move;button_event_.type=UiEventType::PointerButton;button_event_.button=0;button_hand_=static_cast<int>(i);press_hit_=hit;drag_origin_=raw_hit;press_seconds_=drag_seconds_=0;mouse_down_=false;}
-                if(h.armed&&in.right_click&&!h.right_click&&free&&!pressed){auto click=move;click.type=UiEventType::PointerButton;click.button=1;click.pressed=true;emit(events,click);click.pressed=false;emit(events,click);}
-                if((captured_hand<0||captured_hand==static_cast<int>(i))&&(button_hand_<0||button_hand_==static_cast<int>(i))&&!in.grip&&std::abs(in.stick_y)>.2f){auto scroll=move;scroll.type=UiEventType::Scroll;const float amount=(std::min(std::abs(in.stick_y),1.f)-.2f)/.8f;
-                    scroll.scroll_y=std::copysign(amount*(.35f+.65f*amount),in.stick_y)*delta*1440.f;emit(events,scroll);}
+                const bool right_edge=in.right_click&&!h.right_click;
+                const bool middle_edge=in.middle_click&&!h.middle_click;
+                if(h.armed&&(right_edge||middle_edge)&&free&&!pressed&&!in.grip){
+                    auto click=move;click.type=UiEventType::PointerButton;click.button=right_edge?1:2;
+                    click.pressed=true;emit(events,click);click.pressed=false;emit(events,click);
+                }
+                if((captured_hand<0||captured_hand==static_cast<int>(i))&&(button_hand_<0||button_hand_==static_cast<int>(i))&&!in.grip){
+                    const bool horizontal=input_preferences_.horizontal_scroll&&std::abs(in.stick_x)>std::abs(in.stick_y);
+                    const float axis=horizontal?in.stick_x:in.stick_y;
+                    if(std::abs(axis)>.2f){
+                        auto scroll=move;scroll.type=UiEventType::Scroll;
+                        const float amount=(std::min(std::abs(axis),1.f)-.2f)/.8f;
+                        const float ticks=std::copysign(amount*(.35f+.65f*amount),axis)*delta*1440.f;
+                        if(horizontal)scroll.scroll_x=ticks;else scroll.scroll_y=ticks;
+                        emit(events,scroll);
+                    }
+                }
             }
         }
-        h.select=in.select;h.grip=in.grip;h.menu=in.menu;h.right_click=in.right_click;
+        h.select=in.select;h.grip=in.grip;h.menu=in.menu;h.right_click=in.right_click;h.middle_click=in.middle_click;
         if(exit_)break;
     }
     // At most two visible control strips (one per hand), retaining active grabs.

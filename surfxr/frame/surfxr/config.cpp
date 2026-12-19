@@ -26,7 +26,7 @@ unsigned number(json_object* o,const char* key,unsigned fallback,unsigned minimu
 bool boolean(json_object* o,const char* key,bool fallback){auto* v=field(o,key);if(!v)return fallback;require(json_object_is_type(v,json_type_boolean),"surfxr_invalid_config_bool");return json_object_get_boolean(v)!=0;}
 std::string string(json_object* o,const char* key,const char* fallback){auto* v=field(o,key);if(!v)return fallback;require(json_object_is_type(v,json_type_string),"surfxr_invalid_config_string");return json_object_get_string(v);}
 }
-Bytes capabilities(const std::string& host,unsigned width,unsigned height,const std::vector<float>& rates,const std::string& version,bool split_streams,bool udp_only,bool gaze,bool frame_inputs,const std::string& client_hostname,bool desktop,bool desktop_tracking,bool pose_time,bool probe){
+Bytes capabilities(const std::string& host,unsigned width,unsigned height,const std::vector<float>& rates,const std::string& version,bool split_streams,bool udp_only,bool gaze,bool frame_inputs,const std::string& client_hostname,bool desktop,bool desktop_tracking,bool pose_time,bool probe,bool perf_hud){
     require(width>=32&&width<=4096&&height>=32&&height<=8192&&!rates.empty()&&rates.size()<=16,"surfxr_invalid_capabilities");
     in_addr ip{};require(inet_pton(AF_INET,host.c_str(),&ip)==1,"surfxr_ipv4_required");
     const std::string extra="{\"supports_foveated_encoding\":false,\"encoder_high_profile\":true,\"encoder_10_bits\":false,\"encoder_av1\":false,\"multimodal_protocol\":false,\"prefer_10bit\":false,\"prefer_full_range\":true,\"preferred_encoding_gamma\":1.0,\"prefer_hdr\":false}";
@@ -41,6 +41,7 @@ Bytes capabilities(const std::string& host,unsigned width,unsigned height,const 
     w.integer(48000,4);
     if(v21){for(bool value:{false,true,false,false,false})w.boolean(value);w.real(1);w.boolean(false);
         std::string ext=!split_streams?"{}":(udp_only?"{\"frame_udp_only\":1,\"frame_split_streams_udp\":1,\"frame_video_haptics\":1}":"{\"frame_split_streams\":1,\"frame_split_streams_udp\":1,\"frame_video_haptics\":1}");
+        if(perf_hud&&!desktop&&!desktop_tracking)ext.insert(ext.size()-1,std::string(ext.size()>2?",":"")+"\"frame_perf_hud\":1");
         if(gaze)ext.insert(ext.size()-1,std::string(ext.size()>2?",":"")+"\"frame_gaze_streaming\":1,\"frame_video_timestamps\":1");
         if(pose_time&&!desktop&&!desktop_tracking)ext.insert(ext.size()-1,std::string(ext.size()>2?",":"")+"\"frame_pose_time\":1,\"frame_clock_calibration\":2");
         if(split_streams&&udp_only)ext.insert(ext.size()-1,",\"frame_video_fec\":1");

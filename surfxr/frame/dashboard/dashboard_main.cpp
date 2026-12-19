@@ -16,7 +16,7 @@ int main(int argc, char** argv) {
       else if (arg == "--preview-gaze") preview_gaze = true;
       else if (arg == "--help") {
         std::cout << "surfxr-dashboard [--show] [--self-test] [--preview image.png] [--preview-state idle|streaming|error] [--preview-local] "
-                     "[--preview-page stream|image|devices|diagnostics|hud-content|hud-layout|hud-gaze] [--preview-gaze] [--preview-surfxr]\n";
+                     "[--preview-page stream|image|devices|controls|diagnostics|hud-content|hud-layout|hud-gaze] [--preview-gaze] [--preview-surfxr]\n";
         return 0;
       } else throw std::runtime_error("Unknown or incomplete dashboard option.");
     }
@@ -25,11 +25,11 @@ int main(int argc, char** argv) {
       if (preview_state != "idle" && preview_state != "streaming" && preview_state != "error")
         throw std::runtime_error("Unsupported dashboard preview state.");
       Canvas canvas(width, height);
-      auto snapshot = example(preview_state); snapshot.settings_page = preview_local?SettingsPage::Image:preview_page=="stream"?SettingsPage::Stream:preview_page=="image"?SettingsPage::Image:preview_page=="devices"?SettingsPage::Devices:SettingsPage::Diagnostics;
+      auto snapshot = example(preview_state); snapshot.settings_page = preview_local?SettingsPage::Image:preview_page=="stream"?SettingsPage::Stream:preview_page=="image"?SettingsPage::Image:preview_page=="controls"?SettingsPage::Controls:preview_page=="devices"?SettingsPage::Devices:SettingsPage::Diagnostics;
       if(preview_page=="hud-content")snapshot.diagnostics_page=DiagnosticsPage::Content;
       else if(preview_page=="hud-layout")snapshot.diagnostics_page=DiagnosticsPage::Layout;
       else if(preview_page=="hud-gaze")snapshot.diagnostics_page=DiagnosticsPage::Gaze;
-      else if(preview_page!="stream"&&preview_page!="image"&&preview_page!="devices"&&preview_page!="diagnostics")throw std::runtime_error("Unsupported preview page.");
+      else if(preview_page!="stream"&&preview_page!="image"&&preview_page!="devices"&&preview_page!="controls"&&preview_page!="diagnostics")throw std::runtime_error("Unsupported preview page.");
       if(preview_surfxr){snapshot.backend=snapshot.connection.backend="surfxr";snapshot.connection.backend_supported=true;
         snapshot.quality.editable=preview_state=="streaming";snapshot.quality.gaze_editable=preview_state!="streaming";
         snapshot.quality.message="SurfXR video settings sync with PC while connected.";}

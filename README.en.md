@@ -134,8 +134,8 @@ Aim the controller ray at the target first. These controls apply to the PC deskt
 | Action | How to do it |
 |---|---|
 | Left-click or drag | Pull either trigger. Hold it and move the controller to drag. Either bumper, right `A` or left D-pad `↓` also clicks. |
-| Right-click | Press right `B`, left D-pad `←` or either thumbstick. |
-| Scroll continuously | Aim at the desktop, release the grip and move the thumbstick up or down. Push lightly to scroll slowly or fully to scroll quickly. |
+| Right-click | Press right `B` or left D-pad `←`. Stick click defaults to middle click. Turn off Stick middle click in Controls for right click. |
+| Scroll continuously | Aim at the desktop, release the grip and move the thumbstick up or down. Push left or right for horizontal scrolling. Controls offers separate switches for horizontal scrolling and pointer stabilization. |
 | Move one page at a time | In apps that support paging, select `PGUP` or `PGDN` on the virtual keyboard. |
 | Switch or snap windows | On the virtual keyboard, select `SWAP` to switch windows or `WIN←` / `WIN→` to snap the active window to either side. |
 | Move or tilt a panel | Aim at the desktop, keyboard or settings panel. Hold the grip, move or rotate the controller, then release. You can also drag the desktop's bottom `MOVE` strip with the trigger. |
@@ -228,7 +228,7 @@ Client executables, services, configuration and installation roots use `surfxr-*
 
 ## Mini HUD
 
-Enable **Mini HUD** under **Diagnostics → Overlays** in Dashboard or the in-stream settings. When enabled, its default layout continuously shows FPS and latency in the upper-right corner during VR streaming. The existing Performance HUD remains independently selectable.
+Enable **Mini HUD** under **Diagnostics → Overlays** in Dashboard or the in-stream settings. When enabled, its default layout continuously shows FPS and latency in the upper-right corner during VR streaming. The separate Performance HUD shows the active stream and PC timing breakdown. Enable Controls → HUD shortcut to toggle it with both stick clicks during VR. This shortcut defaults off. Frame details replaces the gaze chart with frame percentiles. PC values expire after 2.5 seconds. Estimated network time and the local receive-to-decode interval may overlap. GPU guidance uses per-eye resolution and target FPS as a rough workload estimate.
 
 - **HUD content:** independently select FPS, latency, frame interval and decode time; disabling all rows hides the HUD.
 - **HUD layout:** horizontal and vertical position from 0 to 100, and size from 50% to 200%.

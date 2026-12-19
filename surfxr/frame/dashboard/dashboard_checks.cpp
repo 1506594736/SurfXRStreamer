@@ -84,10 +84,10 @@ void self_test() {
   require(keyboard.open(&keyboard_api, 1));
   key_event.data.keyboard.uUserValue = keyboard_api.user_value;
   require(keyboard.accept(&keyboard_api, key_event, entered) && entered.empty());
-  for(auto category:{SettingsPage::Stream,SettingsPage::Image,SettingsPage::Devices,SettingsPage::Diagnostics}){
+  for(auto category:{SettingsPage::Stream,SettingsPage::Image,SettingsPage::Devices,SettingsPage::Diagnostics,SettingsPage::Controls}){
     for(auto diagnostics:{DiagnosticsPage::Overlays,DiagnosticsPage::Content,DiagnosticsPage::Layout,DiagnosticsPage::Gaze}){
     auto page=example("idle");page.settings_page=category;page.diagnostics_page=diagnostics;
-    require(settings_rows(category,diagnostics).size()<=4);
+    require(settings_rows(category,diagnostics).size()<=(category==SettingsPage::Devices?5u:4u));
     for(int i=0;i<static_cast<int>(buttons.size());++i){
       if(!visible(page,i))continue;
       const auto b=button_rect(i);
@@ -185,6 +185,9 @@ void self_test() {
   auto local=activate("",configured,17);
   require(local.settings_page==SettingsPage::Image&&!enabled(local,17)&&enabled(local,16));
   require(settings_rows(local.settings_page).size()==3&&settings_rows(local.settings_page)[2].id==4);
+  auto controls=activate("",local,40);
+  require(controls.settings_page==SettingsPage::Controls&&enabled(controls,8)&&!enabled(controls,9));
+  require(enabled(controls,15)&&input_preference_payload(20,1).find("hud_shortcut")!=std::string::npos);
   auto diagnostics=activate("",local,35);
   require(!enabled(diagnostics,8)&&enabled(diagnostics,9)&&visible(diagnostics,12)&&enabled(diagnostics,13));
   diagnostics.input_preferences.performance_overlay=true;require(enabled(diagnostics,8)&&!enabled(diagnostics,9));
@@ -202,7 +205,7 @@ void self_test() {
   layout.input_preferences.mini_hud_scale=50;require(!enabled(layout,12)&&enabled(layout,13));
   auto gaze_controls=activate("",layout,39);require(gaze_controls.diagnostics_page==DiagnosticsPage::Gaze&&enabled(gaze_controls,9)&&enabled(gaze_controls,10));
   require(input_preference_payload(12,85).find("\"value\":85")!=std::string::npos&&input_preference_payload(14,125).find("mini_hud_scale")!=std::string::npos);
-  for(unsigned invalid:{17u,256u,268u}){bool rejected=false;
+  for(unsigned invalid:{static_cast<unsigned>(kInputPreferenceCount),256u,268u}){bool rejected=false;
     try{input_preference_payload(invalid,1);}catch(const std::runtime_error&){rejected=true;}require(rejected);}
   const auto mini_status=[](const std::string& fields){return parse_status("{\"ok\":true,\"state\":\"idle\",\"configured\":true,\"input_preferences\":{\"editable\":true,\"vr_controllers_enabled\":true,"+fields+"}}");};
   const auto mini=mini_status("\"mini_hud_enabled\":true,\"mini_hud_gaze_only\":true,\"mini_hud_x\":95,\"mini_hud_y\":10,\"mini_hud_scale\":125");
@@ -274,7 +277,7 @@ void self_test() {
     render(canvas, example(state), 0, -1);
     require(canvas.pixels() != nullptr && cairo_status(canvas.context()) == CAIRO_STATUS_SUCCESS);
     auto image = example(state);
-    for(auto page:{SettingsPage::Image,SettingsPage::Devices,SettingsPage::Diagnostics})for(int battery:{-1,0,12,30,100}){
+    for(auto page:{SettingsPage::Image,SettingsPage::Devices,SettingsPage::Diagnostics,SettingsPage::Controls})for(int battery:{-1,0,12,30,100}){
       image.settings_page=page;image.raw_battery_percent=battery;
       for(auto diagnostics:{DiagnosticsPage::Overlays,DiagnosticsPage::Content,DiagnosticsPage::Layout,DiagnosticsPage::Gaze}){
         image.diagnostics_page=diagnostics;

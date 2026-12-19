@@ -16,7 +16,7 @@ struct Window {
   guint timer = 0;
   std::string signature;
   Json choices = Json::array(), interfaces = Json::array();
-  std::array<Preference,26> preferences{{
+  std::array<Preference,31> preferences{{
     {"VR quality (-1 Potato to 7 Unstoppable)","vr_quality",0,-1,7,1}, {"VR FPS","vr_fps",0,24,144,1}, {"VR bitrate (Mbps)","vr_bitrate_mbps",0,5,1000,10},
     {"Dynamic Foveated Streaming","foveated_streaming",0,0,1,1}, {"Desktop mip filter","desktop_filter",1,0,1,1}, {"VR upscaling","vr_upscaling",1,0,1,1},
     {"VR timewarp (SURFXR)","vr_timewarp",1,0,1,1},
@@ -25,6 +25,11 @@ struct Window {
     {"Gaze debug center","gaze_debug_overlay",2,0,1,1},
     {"Sync safety boundary to PC","boundary_sync_enabled",2,0,1,1},
     {"Sync raw headset battery to PC","sync_raw_battery",2,0,1,1},
+    {"Pointer stabilization","pointer_stabilization",2,0,1,1},
+    {"Horizontal scroll","horizontal_scroll",2,0,1,1},
+    {"Stick middle click","stick_middle",2,0,1,1},
+    {"HUD shortcut","hud_shortcut",2,0,1,1},
+    {"Frame details","hud_details",2,0,1,1},
     {"Sync clipboard text","clipboard_sync",2,0,1,1},
     {"Switching HUD","transition_hud_enabled",2,0,1,1},
     {"Mini HUD","mini_hud_enabled",2,0,1,1}, {"Mini HUD: FPS","mini_hud_fps",2,0,1,1},
@@ -222,7 +227,7 @@ static int desktop_window_once(const Paths& paths,bool& reload) {
     return pane;
   };
   box=page("Connection");
-  auto* stream=page("Stream"),*image=page("Image"),*devices=page("Devices"),*hud=page("Diagnostics");
+  auto* stream=page("Stream"),*image=page("Image"),*devices=page("Devices"),*hud=page("Diagnostics"),*controls=page("Controls");
   w.profile = gtk_combo_box_text_new(); for (auto name : {"auto","lan","direct"}) gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(w.profile),name,i18n::translate(name).c_str());
   gtk_combo_box_set_active(GTK_COMBO_BOX(w.profile),0); gtk_box_pack_start(GTK_BOX(box),w.profile,false,false,0);
   gtk_box_pack_start(GTK_BOX(box),gtk_label_new(i18n::translate("PC IP (blank = automatic discovery) / Frame source IP (blank = automatic)").c_str()),false,false,0);
@@ -243,7 +248,8 @@ static int desktop_window_once(const Paths& paths,bool& reload) {
     if (std::string(preference.name) == "vr_sharpening") continue;
     const std::string id=preference.name;
     const bool overlay=id.find("hud")!=std::string::npos||id.find("overlay")!=std::string::npos;
-    auto* pane=preference.family==0?stream:preference.family==1?image:overlay?hud:devices;
+    const bool control=id=="pointer_stabilization"||id=="stick_middle"||id=="horizontal_scroll"||id=="hud_shortcut";
+    auto* pane=control?controls:preference.family==0?stream:preference.family==1?image:overlay?hud:devices;
     auto* row=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,8);
     gtk_box_pack_start(GTK_BOX(pane),row,false,false,0);
     auto* caption=gtk_label_new(i18n::translate(preference.label).c_str());

@@ -19,6 +19,7 @@
 #include "surfxr/postprocess_plan.hpp"
 #include "surfxr/motion_sync.hpp"
 #include "surfxr/shortcut.hpp"
+#include "desktop_input.hpp"
 #include "surfxr/system_input.hpp"
 #include "steamvr_boundary.hpp"
 #include "ipd_sampling.hpp"
@@ -144,6 +145,7 @@ struct XrDisplay::Impl {
     frame_input::SystemInputClient system_input_;
     ShortcutGesture shortcuts_;
     ViewShortcut view_shortcut_;
+    HudChord hud_chord_;
     bool shortcut_vr_requested_=false;
     FrameTimingRecord shortcut_timing_;
     std::array<TrackingProfile,2> shortcut_profiles_{};

@@ -41,6 +41,7 @@ struct BatteryData {
 }
 
 pub struct StatisticsManager {
+    hud_sample: Option<(Instant, [u128; 4])>,
     history_buffer: VecDeque<HistoryFrame>,
     max_history_size: usize,
     last_full_report_instant: Instant,
@@ -66,6 +67,7 @@ impl StatisticsManager {
         steamvr_pipeline_frames: f32,
     ) -> Self {
         Self {
+            hud_sample: None,
             history_buffer: VecDeque::new(),
             max_history_size,
             last_full_report_instant: Instant::now(),
@@ -174,6 +176,12 @@ impl StatisticsManager {
 
     // Called every frame. Some statistics are reported once every frame
     // Returns (network latency, game time latency)
+    // Copy once per second. Never hold the statistics lock during control I/O.
+    pub(crate) fn hud_timings(&self) -> Option<[u128; 4]> {
+        self.hud_sample.filter(|(at, _)| at.elapsed() < Duration::from_secs(1))
+            .map(|(_, sample)| sample)
+    }
+
     pub fn report_statistics(&mut self, client_stats: ClientStatistics) -> (Duration, Duration) {
         self.motion_to_photon_latency_average
             .submit_sample(client_stats.total_pipeline_latency);
@@ -212,6 +220,16 @@ impl StatisticsManager {
                     + client_stats.rendering
                     + client_stats.vsync_queue,
             );
+
+            if frame.video_packet_bytes > 0 && frame.frame_encoded >= frame.frame_composed
+                && frame.frame_composed >= frame.frame_present && frame.frame_present >= frame.tracking_received
+                && !encoder_latency.is_zero() && !client_stats.total_pipeline_latency.is_zero()
+            {
+                self.hud_sample = Some((Instant::now(), [
+                    game_time_latency.as_micros(), server_compositor_latency.as_micros(),
+                    encoder_latency.as_micros(), network_latency.as_micros(),
+                ]));
+            }
 
             let client_fps =
                 1.0 / Duration::max(client_stats.frame_interval, EPS_INTERVAL).as_secs_f32();

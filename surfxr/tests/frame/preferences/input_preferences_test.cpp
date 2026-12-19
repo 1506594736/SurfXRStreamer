@@ -55,6 +55,9 @@ int main(){
     }
     InputPreferences opted;
     require(preferences.clipboard_sync&&parse_input_preferences(encode_input_preferences(preferences),opted)&&opted==preferences);
+    require(encode_input_preferences(preferences).find("PREFERENCES 11\n")!=std::string::npos);
+    preferences.hud_details=preferences.hud_shortcut=false;
+    require(parse_input_preferences(encode_input_preferences(preferences),opted)&&opted==preferences);
     preferences.clipboard_sync=false;
     preferences.mini_hud_x=23;preferences.mini_hud_y=67;preferences.mini_hud_scale=135;
     const auto encoded=encode_input_preferences(preferences);InputPreferences parsed;

@@ -84,33 +84,36 @@ void connection_panel(cairo_t* cr,const Status& s,const std::string& host_entry_
 void settings_panel(cairo_t* cr,const Status& s){
   tile(cr,530,360,714,455,24,surface);
   const auto& rows=settings_rows(s.settings_page,s.diagnostics_page);
-  constexpr std::array<const char*,9> quality_names{"Potato","Low","Medium","High","Ultra","Godlike","Monster","Rampage","Unstoppable"};
+  const auto* tier=s.quality.loaded?surfxr_vr_quality_profile(int(s.quality.values[0])):nullptr;
   for(size_t row=0;row<rows.size();++row){
     const auto& item=rows[row];
-    const double y=button_rect(8+static_cast<int>(row)*2).y;
+    const double y=button_rect(row==4?42:8+static_cast<int>(row)*2).y;
     if(row)tile(cr,555,y-8,664,1,0,{.17,.22,.30});
     line(cr,item.label,557,y-3,binary(item)?438:272,33,22,ink,true);
-    line(cr,item.note,557,y+28,436,28,17,muted);
+    if(s.settings_page==SettingsPage::Stream&&item.id==0&&tier){
+      const auto advice=std::to_string(tier->render_width)+" × "+std::to_string(tier->render_height)+"  /  "+i18n::translate(gpu_guide(*tier,s.quality.values[1]));
+      line(cr,advice,557,y+28,436,28,17,muted);
+    }else line(cr,item.note,557,y+28,436,28,17,muted);
     if(!binary(item)){
       std::string value="--";
       if(row_loaded(s,item)){
         const auto v=row_value(s,item);
         if(item.family==SettingFamily::Input)value=std::to_string(static_cast<int>(v))+"%";
-        else if(item.id==0)value=v==-2?"Custom":quality_names[static_cast<size_t>(std::clamp(static_cast<int>(v)+1,0,8))];
+        else if(item.id==0)value=tier?tier->name:"Custom";
         else{std::ostringstream formatted;formatted<<v<<(item.id==1?" Hz":" Mbps");value=formatted.str();}
       }
       line(cr,value,834,y,160,55,22,mint,true,true);
     }
   }
-  const bool input_page=s.settings_page==SettingsPage::Devices||s.settings_page==SettingsPage::Diagnostics;
+  const bool input_page=s.settings_page==SettingsPage::Controls||s.settings_page==SettingsPage::Devices||s.settings_page==SettingsPage::Diagnostics;
   const auto& quality=s.settings_page==SettingsPage::Image?s.image_quality:s.quality;
   std::string note=input_page?s.input_preferences.message:quality.message;
-  if(note.empty())note=s.settings_page==SettingsPage::Stream?"Quality / FPS apply after restarting SteamVR.":
+  if(note.empty())note=s.settings_page==SettingsPage::Controls?"Local controls apply immediately":s.settings_page==SettingsPage::Stream?"Quality / FPS apply after restarting SteamVR.":
     s.settings_page==SettingsPage::Image?"Image processing on this Frame.":
     s.settings_page==SettingsPage::Devices?"Battery source changes the level sent to PC.":
     s.diagnostics_page==DiagnosticsPage::Gaze?"Gaze tracking required. Off keeps the Mini HUD visible.":"Optional overlays for troubleshooting.";
   const bool diagnostics=s.settings_page==SettingsPage::Diagnostics;
-  if(!diagnostics)line(cr,note,557,rows.size()==4?745:691,659,44,18,muted);
+  if(!diagnostics&&rows.size()<5)line(cr,note,557,rows.size()==4?745:691,659,44,18,muted);
   else line(cr,note,543,811,695,28,16,muted,false,true);
 }
 } // namespace
@@ -159,7 +162,7 @@ void render(Canvas& canvas,const Status& s,int hover,int pressed,const std::stri
       tile(cr,x+(remember?24:3),y+3,20,20,10,surface);
     }
     const int pad=i==27?61:0;
-    const int font=(i==6||i==7||(row_index>=0&&!toggle))?31:i==27||is_diagnostics_button(i)?18:21;
+    const int font=(i==6||i==7||(row_index>=0&&!toggle))?31:is_page_button(i)?17:i==27||is_diagnostics_button(i)?18:21;
     line(cr,title,b.x+pad+3,b.y,b.w-pad-6,b.h,font,fg,true,true);
   }
   cairo_restore(cr);

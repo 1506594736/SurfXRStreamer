@@ -126,7 +126,7 @@ void XrDisplay::Impl::suggest(const char* profile,bool simple,bool frame,bool in
         bind(select_action_,i,simple?"/input/select/click":"/input/trigger/value");
         if(!simple){
             bind(grip_action_,i,"/input/squeeze/value");bind(stick_action_,i,"/input/thumbstick");
-            bind(right_click_action_,i,"/input/thumbstick/click");
+            // Stick click is read separately from B to allow a local middle button.
             // Frame has its ABXY cluster on the right controller; its
             // installed profile does not advertise a left Y button.
             if(!frame||i)bind(right_click_action_,i,index?"/input/b/click":(i?"/input/b/click":"/input/y/click"));
@@ -192,7 +192,7 @@ void XrDisplay::Impl::create_actions() {
     grip_action_=action("grab","Move panel",XR_ACTION_TYPE_FLOAT_INPUT);
     stick_action_=action("stick","Scale depth and scroll",XR_ACTION_TYPE_VECTOR2F_INPUT);
     menu_action_=action("menu","Keyboard or switch streaming mode",XR_ACTION_TYPE_BOOLEAN_INPUT);
-    right_click_action_=action("right_click","Right mouse: right B or stick click",XR_ACTION_TYPE_BOOLEAN_INPUT);
+    right_click_action_=action("right_click","Right mouse: B or Y",XR_ACTION_TYPE_BOOLEAN_INPUT);
     grip_pose_action_=action("grip_pose","Raw controller grip pose",XR_ACTION_TYPE_POSE_INPUT);
     haptic_action_=action("haptics","Remote controller vibration",XR_ACTION_TYPE_VIBRATION_OUTPUT);
     for(auto& raw:raw_buttons_){const auto name=std::string("raw_")+raw.name;

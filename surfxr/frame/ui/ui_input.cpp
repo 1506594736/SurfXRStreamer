@@ -9,7 +9,7 @@ void queue_ui_input(const UiEvent& event,SessionInputQueue& queue){
         case UiEventType::PointerButton:
             if(event.candidate){queue.candidate_click(event.candidate,event.u,event.v);break;}
             queue.pointer_move(event.source_id,event.u,event.v);queue.pointer_button(event.button,event.pressed);break;
-        case UiEventType::Scroll:queue.scroll_wheel(0,event.scroll_y);break;
+        case UiEventType::Scroll:queue.scroll_wheel(event.scroll_x,event.scroll_y);break;
         case UiEventType::Text:queue.text_ascii(event.text);break;
         case UiEventType::Key:
             if(event.key==UiKey::Shortcut){

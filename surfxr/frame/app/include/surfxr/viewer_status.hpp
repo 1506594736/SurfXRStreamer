@@ -160,9 +160,11 @@ private:
             SURFXR_TELEMETRY_FIELD(desktop_uploads);SURFXR_TELEMETRY_FIELD(desktop_cached_upload_skips);
             SURFXR_TELEMETRY_FIELD(desktop_stage_copy_ms_sum);SURFXR_TELEMETRY_FIELD(desktop_swapchain_wait_calls);SURFXR_TELEMETRY_FIELD(desktop_swapchain_wait_ms_sum);
             SURFXR_TELEMETRY_FIELD(desktop_end_frame_ms_sum);SURFXR_TELEMETRY_FIELD(desktop_frame_work_ms_sum);
+            const auto gpu_begin=record.tellp();
             SURFXR_TELEMETRY_FIELD(desktop_gpu_timestamps);SURFXR_TELEMETRY_FIELD(desktop_mip_gpu_samples);SURFXR_TELEMETRY_FIELD(desktop_projection_gpu_samples);
             SURFXR_TELEMETRY_FIELD(desktop_mip_gpu_ms_sum);SURFXR_TELEMETRY_FIELD(desktop_mip_gpu_ms_max);
             SURFXR_TELEMETRY_FIELD(desktop_projection_gpu_ms_sum);SURFXR_TELEMETRY_FIELD(desktop_projection_gpu_ms_max);
+            const auto gpu_end=record.tellp();
             SURFXR_TELEMETRY_FIELD(desktop_nv12_encoded_mip_updates);SURFXR_TELEMETRY_FIELD(desktop_nv12_mip_updates);SURFXR_TELEMETRY_FIELD(desktop_nv12_intermediate_bytes_avoided);
             SURFXR_TELEMETRY_FIELD(desktop_nv12_base_updates);SURFXR_TELEMETRY_FIELD(desktop_nv12_base_reuses);SURFXR_TELEMETRY_FIELD(desktop_nv12_encoded_base_updates);
             SURFXR_TELEMETRY_FIELD(desktop_nv12_gpu_samples);SURFXR_TELEMETRY_FIELD(desktop_nv12_gpu_ms_sum);
@@ -246,6 +248,11 @@ private:
             record<<",\"gaze_debug_overlay\":"<<(metrics.gaze_debug_overlay?"true":"false");
             record<<",\"boundary_sync_enabled\":"<<(metrics.boundary_sync_enabled?"true":"false");
             record<<",\"sync_raw_battery\":"<<(metrics.sync_raw_battery?"true":"false");
+            // Keep the bounded supervisor record small even with 64-bit counters.
+            const unsigned local_controls=unsigned(metrics.pointer_stabilization)|
+                (unsigned(metrics.horizontal_scroll)<<1)|(unsigned(metrics.stick_middle)<<2)|
+                (unsigned(metrics.hud_shortcut)<<3)|(unsigned(metrics.hud_details)<<4);
+            record<<",\"controls\":"<<local_controls;
             record<<",\"clipboard_sync\":"<<(metrics.clipboard_sync?"true":"false");
             record<<",\"transition_hud_enabled\":"<<(metrics.transition_hud_enabled?"true":"false");
             record<<",\"mini_hud_enabled\":"<<(metrics.mini_hud_enabled?"true":"false")
@@ -374,6 +381,10 @@ private:
                 const auto receive_begin=data.rfind(",\"surfxr_receive\":");
                 if(receive_begin!=std::string::npos)data.erase(receive_begin,data.size()-receive_begin-2);
             }
+            // Earlier removals are all after this range. Preserve acknowledgments
+            // when long sessions also fill the optional desktop GPU counters.
+            if(data.size()>viewer_status_max_bytes)data.erase(static_cast<std::size_t>(gpu_begin),
+                static_cast<std::size_t>(gpu_end-gpu_begin));
             return data.size()<=viewer_status_max_bytes&&write_atomic(path_,temporary_,data);
         }catch(...){return false;}
     }
